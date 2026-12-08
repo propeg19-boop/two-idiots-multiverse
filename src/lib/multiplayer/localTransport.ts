@@ -12,6 +12,16 @@ function getOrCreateLocalUserId(): string {
   return fresh;
 }
 
+async function parseLocalApiJson(res: Response): Promise<Record<string, unknown>> {
+  const ct = res.headers.get('content-type') ?? '';
+  if (!ct.includes('application/json')) {
+    throw new Error(
+      'Multiplayer server endpoint not found. On Vercel, add VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY, or click "Solo Test Mode" to play right now!'
+    );
+  }
+  return (await res.json()) as Record<string, unknown>;
+}
+
 export class LocalServerTransport implements MultiplayerTransport {
   readonly mode = 'local-server' as const;
 
@@ -29,19 +39,19 @@ export class LocalServerTransport implements MultiplayerTransport {
       },
       body: JSON.stringify({ displayName, avatarId }),
     });
-    const data = await res.json();
+    const data = await parseLocalApiJson(res);
     if (!res.ok) {
-      throw new Error(data.message || 'Failed to create precinct.');
+      throw new Error(String(data.message || 'Failed to create precinct.'));
     }
     return {
       session: {
-        roomId: data.roomId,
-        caseNumber: data.caseNumber,
-        seat: data.seat,
-        userId: data.userId,
-        recoveryToken: data.recoveryToken,
+        roomId: String(data.roomId),
+        caseNumber: String(data.caseNumber),
+        seat: data.seat as JoinOrCreateResult['session']['seat'],
+        userId: String(data.userId),
+        recoveryToken: String(data.recoveryToken),
       },
-      snapshot: data.snapshot,
+      snapshot: data.snapshot as RoomSnapshot,
     };
   }
 
@@ -59,19 +69,19 @@ export class LocalServerTransport implements MultiplayerTransport {
       },
       body: JSON.stringify({ caseNumber, displayName, avatarId }),
     });
-    const data = await res.json();
+    const data = await parseLocalApiJson(res);
     if (!res.ok) {
-      throw new Error(data.message || 'Failed to join case.');
+      throw new Error(String(data.message || 'Failed to join case.'));
     }
     return {
       session: {
-        roomId: data.roomId,
-        caseNumber: data.caseNumber,
-        seat: data.seat,
-        userId: data.userId,
-        recoveryToken: data.recoveryToken,
+        roomId: String(data.roomId),
+        caseNumber: String(data.caseNumber),
+        seat: data.seat as JoinOrCreateResult['session']['seat'],
+        userId: String(data.userId),
+        recoveryToken: String(data.recoveryToken),
       },
-      snapshot: data.snapshot,
+      snapshot: data.snapshot as RoomSnapshot,
     };
   }
 
