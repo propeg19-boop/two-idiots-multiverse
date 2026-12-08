@@ -3,7 +3,7 @@ import type { PublicRoomState, Seat } from '@shared/types';
 import { soundEngine } from '@/lib/audio/soundEngine';
 import { PixelAvatar, type AvatarMood } from '@/components/pixel/PixelAvatars';
 import { GearPixelIcon, SoundPixelIcon } from '@/components/pixel/PixelIcons';
-import { FragmentCrystalSprite } from '@/components/pixel/PixelProps';
+import { CoffeeMugFragmentSprite } from '@/components/pixel/PixelProps';
 
 interface ArcadeHUDProps {
   publicState: PublicRoomState;
@@ -162,18 +162,18 @@ export const ArcadeHUD: React.FC<ArcadeHUDProps> = ({
             )}
           </div>
 
-          {/* Position 2 (Center): Reality Fragments Context Chip */}
+          {/* Position 2 (Center): Reality Fragment Coffee Mug Chip */}
           {!isFinale && (
             <div
               className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#101022] border-2 border-[#09091A] shadow-[inset_0_0_0_1px_rgba(255,209,102,0.3)]"
-              title="Evidence Locker: Reality Fragments"
+              title="Reality Fragment Coffee Mug Shards"
             >
               {[0, 1, 2].map((i) => (
-                <FragmentCrystalSprite
+                <CoffeeMugFragmentSprite
                   key={i}
                   collected={i < publicState.fragments}
                   color={i === 0 ? '#FFD166' : i === 1 ? '#43D9C0' : '#F687B3'}
-                  size={18}
+                  size={20}
                 />
               ))}
               <span className="text-xs font-pixel font-bold text-[#FFD166] ml-1">

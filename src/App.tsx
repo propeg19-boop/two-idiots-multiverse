@@ -8,12 +8,13 @@
   Characters: Custom 16x16 pixel avatars (detective-leo, detective-her, cheddar-fan, cosmic-nerd) + Cheddar with dynamic moods
   Language: English (Brooklyn Nine-Nine + playful Harry Potter references)
 */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { useRoomSession } from '@/lib/multiplayer/useRoomSession';
 import { Starfield } from '@/components/pixel/Starfield';
 import { soundEngine } from '@/lib/audio/soundEngine';
 import { ArcadeHUD } from '@/components/ui/ArcadeHUD';
+import { FragmentCutsceneOverlay } from '@/components/ui/FragmentCutsceneOverlay';
 import { OpeningScreen } from '@/components/screens/OpeningScreen';
 import { LobbyScreen } from '@/components/screens/LobbyScreen';
 import { IntroStoryScreen } from '@/components/screens/IntroStoryScreen';
@@ -44,6 +45,9 @@ export const App: React.FC = () => {
   } = useRoomSession();
 
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [cutsceneFragment, setCutsceneFragment] = useState<number | null>(null);
+  const prevRoomIdRef = useRef<string | null>(null);
+  const prevFragmentsRef = useRef<number | null>(null);
 
   useEffect(() => {
     soundEngine.installGlobalClickSounds();
@@ -61,6 +65,38 @@ export const App: React.FC = () => {
   const pub = snapshot?.publicState ?? null;
   const priv = snapshot?.playerState ?? null;
   const mySeat = session?.seat ?? priv?.seat ?? 'host';
+
+  // Trigger unskippable full-screen Coffee Mug cutscene whenever fragments increase cleanly
+  useEffect(() => {
+    if (!pub) {
+      prevRoomIdRef.current = null;
+      prevFragmentsRef.current = null;
+      setCutsceneFragment(null);
+      return;
+    }
+
+    if (prevRoomIdRef.current !== pub.roomId) {
+      prevRoomIdRef.current = pub.roomId;
+      prevFragmentsRef.current = pub.fragments;
+      return;
+    }
+
+    const prev = prevFragmentsRef.current ?? pub.fragments;
+    if (
+      pub.phase === 'hub' &&
+      pub.fragments > prev &&
+      pub.fragments >= 1 &&
+      pub.fragments <= 3
+    ) {
+      const storageKey = `multiverse_cutscene_${pub.roomId}_f${pub.fragments}`;
+      const alreadySeen = window.sessionStorage.getItem(storageKey) === '1';
+      if (!alreadySeen) {
+        window.sessionStorage.setItem(storageKey, '1');
+        setCutsceneFragment(pub.fragments);
+      }
+    }
+    prevFragmentsRef.current = pub.fragments;
+  }, [pub]);
 
   const accentByPhase: Record<string, string> = {
     lobby: '#9067F5',
@@ -80,6 +116,13 @@ export const App: React.FC = () => {
     <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>
       <div className="min-h-screen relative text-slate-100">
         <Starfield calm={phase === 'finale'} accentColor={accent} />
+
+        {cutsceneFragment !== null && (
+          <FragmentCutsceneOverlay
+            fragmentNumber={cutsceneFragment}
+            onComplete={() => setCutsceneFragment(null)}
+          />
+        )}
 
         {pub && (
           <ArcadeHUD

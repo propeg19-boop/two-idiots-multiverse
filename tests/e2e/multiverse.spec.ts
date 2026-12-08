@@ -146,6 +146,9 @@ test('full two-player multiplayer adventure from Lobby to Universe 99 Finale (de
   await expect(hostPage.getByTestId('portal-doodle')).toBeDisabled();
   await expect(hostPage.getByTestId('portal-uno')).toBeDisabled();
   await expect(hostPage.getByTestId('portal-finale')).toBeDisabled();
+  // Verify interactive B99 / Harry Potter landmark icons on map
+  await hostPage.getByTestId('landmark-sorting-hat').click();
+  await expect(hostPage.getByTestId('landmark-quote-box')).toContainText(/PRECINCT 99/i);
   await hostPage.screenshot({ path: 'test-results/rework-02-hub-desktop.png' });
   await guestPage.screenshot({ path: 'test-results/rework-02-hub-mobile.png' });
 
@@ -200,6 +203,12 @@ test('full two-player multiplayer adventure from Lobby to Universe 99 Finale (de
   await hostPage.getByTestId('bball-continue-btn').click();
   await guestPage.getByTestId('bball-continue-btn').click();
   console.log('[E2E] Basketball completed');
+
+  // Verify unskippable fullscreen Coffee Mug fragment cutscene plays and finishes cleanly
+  await expect(hostPage.getByTestId('fragment-cutscene-overlay')).toBeVisible({ timeout: 5_000 });
+  await expect(hostPage.getByTestId('fragment-cutscene-overlay').getByRole('button', { name: /Skip/i })).toHaveCount(0);
+  await expect(hostPage.getByTestId('fragment-cutscene-overlay')).toBeHidden({ timeout: 12_000 });
+  await expect(guestPage.getByTestId('fragment-cutscene-overlay')).toBeHidden({ timeout: 12_000 });
 
   // Back in Hub with 1/3 fragments and Doodleverse unlocked
   await expect(hostPage.getByTestId('portal-doodle')).toBeEnabled();
