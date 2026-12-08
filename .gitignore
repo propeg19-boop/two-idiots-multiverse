@@ -11,3 +11,4 @@ coverage
 debug.log
 .agents/
 music file/
+supabase/.temp/

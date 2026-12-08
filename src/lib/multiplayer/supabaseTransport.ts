@@ -30,6 +30,20 @@ export class SupabaseTransport implements MultiplayerTransport {
       body: payload,
     });
     if (error) {
+      // Extract structured JSON error message from Edge Function non-2xx responses if available
+      const ctx = (error as { context?: Response }).context;
+      if (ctx && typeof ctx.json === 'function') {
+        try {
+          const errBody = (await ctx.json()) as { message?: string; errorCode?: string };
+          if (errBody?.message) {
+            throw new Error(errBody.message);
+          }
+        } catch (inner) {
+          if (inner instanceof Error && inner.message && inner.message !== error.message) {
+            throw inner;
+          }
+        }
+      }
       throw new Error(error.message || 'Server action failed.');
     }
     if (data?.errorCode && data?.status !== 'error') {

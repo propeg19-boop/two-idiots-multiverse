@@ -12,7 +12,8 @@
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
     "test:e2e": "playwright test",
-    "test": "npm run typecheck && npm run test:unit"
+    "test": "npm run typecheck && npm run test:unit",
+    "supabase:sync": "node scripts/sync-supabase-shared.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.4",

@@ -1,19 +1,62 @@
 import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import { localMultiplayerPlugin } from './server/localAuthoritativeServer';
 
-export default defineConfig({
-  plugins: [react(), tailwindcss(), localMultiplayerPlugin()],
-  resolve: {
-    alias: {
-      '@': path.resolve(__dirname, 'src'),
-      '@shared': path.resolve(__dirname, 'shared'),
+export default defineConfig(({ mode }) => {
+  // Load .env files AND Vercel-injected integration environment variables
+  const env = loadEnv(mode, process.cwd(), '');
+
+  // Support both Vite-prefixed vars and official Vercel Supabase integration env vars
+  // Strictly resolve ONLY the public URL and public anon/publishable key (never service_role or DB URIs).
+  const supabaseUrl =
+    env.VITE_SUPABASE_URL ||
+    env.NEXT_PUBLIC_SUPABASE_URL ||
+    env.SUPABASE_URL ||
+    process.env.VITE_SUPABASE_URL ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    process.env.SUPABASE_URL ||
+    '';
+
+  const supabaseAnonKey =
+    env.VITE_SUPABASE_ANON_KEY ||
+    env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    env.SUPABASE_ANON_KEY ||
+    env.SUPABASE_PUBLISHABLE_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.SUPABASE_PUBLISHABLE_KEY ||
+    '';
+
+  const multiplayerMode =
+    env.VITE_MULTIPLAYER_MODE || process.env.VITE_MULTIPLAYER_MODE || '';
+
+  return {
+    plugins: [react(), tailwindcss(), localMultiplayerPlugin()],
+    define: {
+      ...(supabaseUrl
+        ? { 'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(supabaseUrl) }
+        : {}),
+      ...(supabaseAnonKey
+        ? { 'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(supabaseAnonKey) }
+        : {}),
+      ...(multiplayerMode
+        ? { 'import.meta.env.VITE_MULTIPLAYER_MODE': JSON.stringify(multiplayerMode) }
+        : {}),
     },
-  },
-  server: {
-    port: 5173,
-    host: true,
-  },
+    resolve: {
+      alias: {
+        '@': path.resolve(__dirname, 'src'),
+        '@shared': path.resolve(__dirname, 'shared'),
+      },
+    },
+    server: {
+      port: 5173,
+      host: true,
+    },
+  };
 });

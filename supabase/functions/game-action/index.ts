@@ -3,17 +3,18 @@
 // Uses shared authoritative roomEngine logic with service_role DB locking.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
-import type { AuthoritativeRoomState } from '../../../shared/roomEngine.ts';
+import type { AuthoritativeRoomState } from '../_shared/roomEngine.ts';
 import {
   createInitialRoomState,
   dispatchRoomAction,
   joinRoomAsGuest,
   sanitizeRoomSnapshot,
-} from '../../../shared/roomEngine.ts';
-import type { ActionEnvelope, AvatarId, Seat } from '../../../shared/types.ts';
+} from '../_shared/roomEngine.ts';
+import type { ActionEnvelope, AvatarId, Seat } from '../_shared/types.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
@@ -45,7 +46,7 @@ Deno.serve(async (req) => {
 
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
+    const anonKey = req.headers.get('apikey') ?? Deno.env.get('SUPABASE_ANON_KEY') ?? '';
     const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const finaleLetterCode = Deno.env.get('FINALE_LETTER_CODE') ?? undefined;
 
@@ -352,7 +353,7 @@ Deno.serve(async (req) => {
       const hostSnap = sanitizeRoomSnapshot(res.state, 'host');
       const guestSnap = sanitizeRoomSnapshot(res.state, 'guest');
 
-      const { data: commitRes } = await admin.rpc('commit_room_transition', {
+      const { data: commitRes, error: commitErr } = await admin.rpc('commit_room_transition', {
         p_room_id: envelope.roomId,
         p_action_id: envelope.actionId,
         p_actor_user_id: userId,
@@ -368,6 +369,10 @@ Deno.serve(async (req) => {
         p_guest_user_id: guestMember?.user_id ?? null,
         p_guest_state: guestSnap.playerState,
       });
+
+      if (commitErr || !commitRes) {
+        throw new Error(commitErr?.message || 'Atomic state transition failed');
+      }
 
       const mySnap = seat === 'host' ? hostSnap : guestSnap;
       return new Response(
