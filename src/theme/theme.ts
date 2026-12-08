@@ -1,0 +1,26 @@
+export const THEME_TOKENS = {
+  colors: {
+    void: '#101022',
+    panel: '#29284F',
+    panelDeep: '#1B1A38',
+    ink: '#09091A',
+    portal: '#9067F5',
+    portalDark: '#7247DA',
+    energy: '#43D9C0',
+    energyDark: '#2EB39D',
+    gold: '#FFD166',
+    goldDark: '#E0B34A',
+    love: '#F687B3',
+    loveDark: '#DF6394',
+    danger: '#F47785',
+    dangerDark: '#DC5564',
+    info: '#6FA8FF',
+  },
+  unoCardColors: {
+    red: { bg: '#D64550', lip: '#9E2A34', border: '#FF8FA3', text: '#FFF5F7', label: 'RED' },
+    yellow: { bg: '#E3A72F', lip: '#AD7914', border: '#FFE082', text: '#1A1300', label: 'YEL' },
+    green: { bg: '#2BA87C', lip: '#1B7856', border: '#6EE7B7', text: '#F0FDF9', label: 'GRN' },
+    blue: { bg: '#3B7DD8', lip: '#25559E', border: '#93C5FD', text: '#F0F7FF', label: 'BLU' },
+    wild: { bg: '#28224D', lip: '#14102E', border: '#A78BFA', text: '#F8FAFC', label: 'WILD' },
+  },
+} as const;

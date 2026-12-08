@@ -1,0 +1,251 @@
+@import "tailwindcss";
+
+:root {
+  /* Core Mystic Night + Pixel Arcade Surfaces */
+  --bg-void: #101022;
+  --bg-panel: #29284F;
+  --bg-panel-deep: #1B1A38;
+  --ink: #09091A;
+  --ink-soft: #1E1C3A;
+  --rim-luminous: rgba(167, 139, 250, 0.45);
+
+  /* Palette Pairs (verified with game-ui palette.py) */
+  --portal: #9067F5;
+  --portal-d: #7247DA;
+  --portal-l: #E0D4FC;
+
+  --energy: #43D9C0;
+  --energy-d: #2EB39D;
+  --energy-l: #D9F7F2;
+
+  --green: #34D399;
+  --green-d: #2BA276;
+  --green-l: #D9F7EC;
+
+  --gold: #FFD166;
+  --gold-d: #E0B34A;
+  --gold-l: #FDF0D3;
+
+  --love: #F687B3;
+  --love-d: #DF6394;
+  --love-l: #FCD4E4;
+
+  --danger: #F47785;
+  --danger-d: #DC5564;
+  --danger-l: #FCD5D9;
+
+  --info: #6FA8FF;
+  --info-d: #528BE1;
+  --info-l: #D3E4FD;
+
+  --slate-btn: #3B396E;
+  --slate-btn-d: #23224A;
+
+  /* Storybook Paper / Evidence Folder tokens */
+  --paper: #FAF3E3;
+  --paper-d: #E6D9BE;
+  --paper-ink: #4A3525;
+
+  /* Spacing & Layout */
+  --gutter: 16px;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--bg-void);
+    color: #f8fafc;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.font-pixel {
+  font-family: 'Pixelify Sans', 'Press Start 2P', monospace;
+  letter-spacing: 0.03em;
+}
+
+.font-arcade {
+  font-family: 'Press Start 2P', 'Pixelify Sans', monospace;
+  letter-spacing: 0.05em;
+}
+
+.pixel-render {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Crisp ink stroke for white text on saturated colored surfaces (WCAG AA >= 4.5:1) */
+.ink-text {
+  color: #ffffff;
+  text-shadow:
+    0 1.5px 0 var(--ink),
+    1px 0 0 var(--ink),
+    -1px 0 0 var(--ink),
+    0 -1px 0 var(--ink);
+}
+
+/* Mystic Night Ink-Outlined Surface */
+.arcade-panel {
+  background-color: var(--bg-panel);
+  border: 2.5px solid var(--ink);
+  border-radius: 12px;
+  box-shadow:
+    0 4px 0 var(--ink),
+    0 10px 24px rgba(4, 4, 18, 0.55),
+    inset 0 0 0 1.5px var(--rim-luminous),
+    inset 0 2px 0 rgba(255, 255, 255, 0.08);
+}
+
+.arcade-panel-dark {
+  background-color: var(--bg-panel-deep);
+  border: 2.5px solid var(--ink);
+  border-radius: 10px;
+  box-shadow:
+    0 3px 0 var(--ink),
+    inset 0 0 0 1px rgba(167, 139, 250, 0.28);
+}
+
+/* Storybook Paper / Evidence Folder Surface */
+.arcade-panel-paper {
+  background-color: var(--paper);
+  color: var(--paper-ink);
+  border: 2.5px solid var(--paper-ink);
+  border-radius: 10px;
+  box-shadow:
+    0 4px 0 var(--paper-d),
+    0 10px 22px rgba(4, 4, 18, 0.55),
+    inset 0 0 0 2px rgba(92, 64, 51, 0.14);
+}
+
+/* Tactile Thick-Block Button with 3px Press Sink */
+.arcade-btn {
+  --btn-lip: #191844;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 2.5px solid var(--ink);
+  font-weight: 700;
+  touch-action: manipulation;
+  box-shadow:
+    0 4px 0 var(--btn-lip),
+    0 6px 14px rgba(4, 4, 18, 0.45),
+    inset 0 2px 0 rgba(255, 255, 255, 0.28);
+  transition: transform 90ms ease, box-shadow 90ms ease, filter 120ms ease;
+  cursor: pointer;
+}
+
+.arcade-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.arcade-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    0 1px 0 var(--btn-lip),
+    0 2px 6px rgba(4, 4, 18, 0.4),
+    inset 0 2px 0 rgba(255, 255, 255, 0.18);
+}
+
+.arcade-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  box-shadow: 0 2px 0 var(--btn-lip);
+  transform: translateY(2px);
+}
+
+.arcade-btn:focus-visible,
+button:focus-visible,
+input:focus-visible {
+  outline: 2.5px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* Semantic Button Variants */
+.btn-energy {
+  background-color: var(--energy);
+  color: var(--ink);
+  --btn-lip: var(--energy-d);
+}
+
+.btn-portal {
+  background-color: var(--portal);
+  color: #ffffff;
+  --btn-lip: var(--portal-d);
+  text-shadow: 0 1.5px 0 var(--ink), 1px 0 0 var(--ink), -1px 0 0 var(--ink), 0 -1px 0 var(--ink);
+}
+
+.btn-gold {
+  background-color: var(--gold);
+  color: var(--ink);
+  --btn-lip: var(--gold-d);
+}
+
+.btn-danger {
+  background-color: var(--danger);
+  color: var(--ink);
+  --btn-lip: var(--danger-d);
+}
+
+.btn-love {
+  background-color: var(--love);
+  color: var(--ink);
+  --btn-lip: var(--love-d);
+}
+
+.btn-slate {
+  background-color: var(--slate-btn);
+  color: #f8fafc;
+  --btn-lip: var(--slate-btn-d);
+  box-shadow:
+    0 4px 0 var(--btn-lip),
+    inset 0 0 0 1px rgba(167, 139, 250, 0.35),
+    inset 0 2px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Keyboard Shortcut Pill */
+.kbd-hint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+  border-radius: 4px;
+  border: 1.5px solid rgba(9, 9, 26, 0.45);
+  background: rgba(9, 9, 26, 0.22);
+  box-shadow: 0 1px 0 rgba(9, 9, 26, 0.45);
+}
+
+/* Reduced motion support */
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Custom subtle scrollbars for UNO hand on desktop/mobile */
+.uno-hand-scroll::-webkit-scrollbar {
+  height: 8px;
+}
+.uno-hand-scroll::-webkit-scrollbar-track {
+  background: rgba(16, 16, 34, 0.65);
+  border-radius: 4px;
+}
+.uno-hand-scroll::-webkit-scrollbar-thumb {
+  background: rgba(144, 103, 245, 0.65);
+  border-radius: 4px;
+}
