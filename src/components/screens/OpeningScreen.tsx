@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import type { AvatarId } from '@shared/types';
 import { PERSONALIZATION } from '@/config/personalization';
 import { soundEngine } from '@/lib/audio/soundEngine';
+import { MusicVolumeControl } from '@/components/ui/MusicVolumeControl';
 import { AVATAR_OPTIONS, PixelAvatar } from '@/components/pixel/PixelAvatars';
 import { PixelPortal } from '@/components/pixel/PixelPortal';
 import { CheddarSprite } from '@/components/pixel/PixelProps';
@@ -40,7 +41,6 @@ export const OpeningScreen: React.FC<OpeningScreenProps> = ({
 
   const handleSelectMode = (nextMode: 'create' | 'join') => {
     soundEngine.playClick();
-    soundEngine.startAmbient('cosmic');
     onClearError();
     if (nextMode === 'create') {
       setDisplayName((prev) => prev || PERSONALIZATION.players.host.defaultName);
@@ -71,6 +71,7 @@ export const OpeningScreen: React.FC<OpeningScreenProps> = ({
 
   return (
     <main className="relative z-10 min-h-[100dvh] flex flex-col items-center justify-center px-4 py-8">
+      <MusicVolumeControl floating />
       <div className="max-w-xl w-full space-y-6 text-center">
         {/* Top Portal + Cheddar */}
         <div className="flex flex-col items-center gap-3">

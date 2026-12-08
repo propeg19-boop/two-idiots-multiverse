@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { PublicRoomState, Seat } from '@shared/types';
 import { PERSONALIZATION } from '@/config/personalization';
+import { musicManager } from '@/lib/audio/musicManager';
 import { soundEngine } from '@/lib/audio/soundEngine';
 import { PixelAvatar } from '@/components/pixel/PixelAvatars';
 
@@ -29,6 +30,7 @@ export const Universe99Finale: React.FC<Universe99FinaleProps> = ({
   const [codeInput, setCodeInput] = useState('');
   const [localAudioError, setLocalAudioError] = useState(false);
   const [localPlaying, setLocalPlaying] = useState(false);
+  const [personalVideoPlaying, setPersonalVideoPlaying] = useState(false);
   const [selectedEdit, setSelectedEdit] = useState<'weird' | 'cute'>('weird');
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const unlockedCelebrateRef = useRef(finale.letterUnlocked);
@@ -45,9 +47,19 @@ export const Universe99Finale: React.FC<Universe99FinaleProps> = ({
   const host = publicState.players.host;
   const guest = publicState.players.guest;
 
+  // Duck Nap of a Star temporarily whenever personal song/video plays or dialogue is active
   useEffect(() => {
-    soundEngine.stopAmbient();
-  }, []);
+    if (localPlaying || personalVideoPlaying) {
+      musicManager.setDucking(0.08, 450);
+    } else if (!isAtFinalBeat) {
+      musicManager.setDucking(0.65, 600);
+    } else {
+      musicManager.setDucking(1.0, 900);
+    }
+    return () => {
+      musicManager.setDucking(1.0, 700);
+    };
+  }, [isAtFinalBeat, localPlaying, personalVideoPlaying]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -232,6 +244,9 @@ export const Universe99Finale: React.FC<Universe99FinaleProps> = ({
                   ref={audioRef}
                   src={PERSONALIZATION.finale.songUrl}
                   controls
+                  onPlay={() => setLocalPlaying(true)}
+                  onPause={() => setLocalPlaying(false)}
+                  onEnded={() => setLocalPlaying(false)}
                   onError={() => setLocalAudioError(true)}
                   className="w-full"
                 />
@@ -305,6 +320,9 @@ export const Universe99Finale: React.FC<Universe99FinaleProps> = ({
                       src={activeVideoUrl}
                       controls
                       playsInline
+                      onPlay={() => setPersonalVideoPlaying(true)}
+                      onPause={() => setPersonalVideoPlaying(false)}
+                      onEnded={() => setPersonalVideoPlaying(false)}
                       className="w-full max-h-[420px] rounded-lg border-2 border-[#09091A] bg-black"
                     />
                   </div>

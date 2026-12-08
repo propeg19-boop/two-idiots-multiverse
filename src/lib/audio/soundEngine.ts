@@ -9,7 +9,6 @@ class ArcadeSoundEngine {
   private sfxVolume = 0.55;
   private musicVolume = 0.35;
   private ambientInterval: number | null = null;
-  private ambientStep = 0;
   private activeResultClips: HTMLAudioElement[] = [];
   private clipCache = new Map<string, HTMLAudioElement>();
   private globalClickInstalled = false;
@@ -244,35 +243,10 @@ class ArcadeSoundEngine {
     arp.forEach((n, idx) => this.tone(n, 0.2, 'triangle', 0.16, idx * 0.08));
   }
 
-  startAmbient(mode: 'cosmic' | 'quiet' = 'cosmic'): void {
+  startAmbient(_mode: 'cosmic' | 'quiet' = 'cosmic'): void {
+    // Legacy synthesized ambient drone replaced by the persistent 12-track musicManager
+    void _mode;
     this.stopAmbient();
-    if (this.musicMuted || typeof window === 'undefined') return;
-    const scale =
-      mode === 'cosmic'
-        ? [261.63, 329.63, 392.0, 493.88, 392.0, 329.63]
-        : [220.0, 261.63, 329.63, 392.0, 329.63, 261.63];
-
-    this.ambientInterval = window.setInterval(() => {
-      if (this.musicMuted || this.musicVolume <= 0) return;
-      const ctx = this.ensureContext();
-      if (!ctx || ctx.state !== 'running') return;
-      const freq = scale[this.ambientStep % scale.length];
-      this.ambientStep += 1;
-
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now);
-      const peak = Math.max(0.001, this.musicVolume * 0.045);
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(peak, now + 0.15);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.1);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 1.15);
-    }, 1200);
   }
 
   stopAmbient(): void {

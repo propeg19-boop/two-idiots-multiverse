@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import type { PublicRoomState, Seat } from '@shared/types';
+import { musicManager } from '@/lib/audio/musicManager';
 import { soundEngine } from '@/lib/audio/soundEngine';
+import { MusicVolumeControl } from '@/components/ui/MusicVolumeControl';
 import { PixelAvatar, type AvatarMood } from '@/components/pixel/PixelAvatars';
 import { GearPixelIcon, SoundPixelIcon } from '@/components/pixel/PixelIcons';
 import { CoffeeMugFragmentSprite } from '@/components/pixel/PixelProps';
@@ -47,7 +49,11 @@ export const ArcadeHUD: React.FC<ArcadeHUDProps> = ({
 }) => {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sfxMuted, setSfxMuted] = useState(() => soundEngine.getSettings().sfxMuted);
-  const [musicMuted, setMusicMuted] = useState(() => soundEngine.getSettings().musicMuted);
+  const [musicMuted, setMusicMuted] = useState(() => musicManager.getState().muted);
+
+  useEffect(() => {
+    return musicManager.subscribe((s) => setMusicMuted(s.muted));
+  }, []);
 
   const host = publicState.players.host;
   const guest = publicState.players.guest;
@@ -72,12 +78,7 @@ export const ArcadeHUD: React.FC<ArcadeHUDProps> = ({
   };
 
   const toggleMusic = () => {
-    const next = !musicMuted;
-    soundEngine.setMusicMuted(next);
-    setMusicMuted(next);
-    if (!next) {
-      soundEngine.startAmbient(isFinale ? 'quiet' : 'cosmic');
-    }
+    musicManager.toggleMute();
   };
 
   const canSkipCurrent =
@@ -174,8 +175,10 @@ export const ArcadeHUD: React.FC<ArcadeHUDProps> = ({
             </div>
           )}
 
-          {/* Position 3 (Right): System Controls */}
-          <div className="flex items-center gap-2 ml-auto sm:ml-0">
+          {/* Position 3 (Right): System Controls + Global Music Slider */}
+          <div className="flex items-center gap-1.5 sm:gap-2 ml-auto sm:ml-0">
+            <MusicVolumeControl />
+
             <button
               type="button"
               onClick={toggleSfx}
@@ -184,7 +187,7 @@ export const ArcadeHUD: React.FC<ArcadeHUDProps> = ({
               className="arcade-btn btn-slate px-2.5 py-1.5 min-h-[38px] text-xs inline-flex items-center gap-1.5"
             >
               <SoundPixelIcon muted={sfxMuted} size={14} />
-              <span>{sfxMuted ? 'SFX: OFF' : 'SFX: ON'}</span>
+              <span className="hidden sm:inline">{sfxMuted ? 'SFX: OFF' : 'SFX: ON'}</span>
             </button>
 
             <button
@@ -300,7 +303,7 @@ export const ArcadeHUD: React.FC<ArcadeHUDProps> = ({
                 </button>
               </div>
               <div className="flex items-center justify-between arcade-panel-dark p-2.5">
-                <span className="font-medium">Ambient Music</span>
+                <span className="font-medium">Background Music</span>
                 <button
                   type="button"
                   aria-pressed={!musicMuted}

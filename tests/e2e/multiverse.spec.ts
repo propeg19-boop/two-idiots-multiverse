@@ -96,8 +96,15 @@ test('full two-player multiplayer adventure from Lobby to Universe 99 Finale (de
   // 1. Opening & Room Creation
   await hostPage.goto('/');
   await expect(hostPage.getByText('TWO IDIOTS ACROSS THE MULTIVERSE')).toBeVisible();
+  // Verify soundtrack starts at opening (Blue Hour), global volume defaults to 25%, and slider updates locally
+  await expect(hostPage.locator('html')).toHaveAttribute('data-music-track', 'blue_hour');
+  await expect(hostPage.getByTestId('music-volume-pct')).toHaveText('25%');
+  await hostPage.getByTestId('music-volume-slider').fill('40');
+  await expect(hostPage.getByTestId('music-volume-pct')).toHaveText('40%');
   await hostPage.screenshot({ path: 'test-results/rework-01-opening-desktop.png' });
   await guestPage.goto('/');
+  // Guest device keeps its own independent 25% default
+  await expect(guestPage.getByTestId('music-mobile-toggle')).toContainText('25%');
   await guestPage.screenshot({ path: 'test-results/rework-01-opening-mobile.png' });
 
   await hostPage.getByRole('button', { name: 'Create Universe' }).click();
@@ -116,6 +123,7 @@ test('full two-player multiplayer adventure from Lobby to Universe 99 Finale (de
 
   await expect(guestPage.getByRole('heading', { name: 'PRECINCT 99 BRIEFING ROOM' })).toBeVisible();
   await expect(hostPage.getByRole('heading', { name: 'Birthday VIP' })).toBeVisible();
+  await expect(hostPage.locator('html')).toHaveAttribute('data-music-track', 'blue_orangeade');
 
   // 3. Third player must be rejected
   await intruderPage.goto('/');
@@ -131,6 +139,14 @@ test('full two-player multiplayer adventure from Lobby to Universe 99 Finale (de
   // 4. Refresh persistence check in Lobby before readying up
   await guestPage.reload();
   await expect(guestPage.getByTestId('case-number-display')).toHaveText(caseNumber);
+  // Mute host music on hostPage and verify guest volume remains independent
+  await hostPage.getByTestId('music-mute-btn').click();
+  await expect(hostPage.getByTestId('music-volume-pct')).toHaveText('0%');
+  await expect(guestPage.getByTestId('music-mobile-toggle')).toContainText('25%');
+  // Unmute & reload hostPage to confirm 40% volume preference persisted locally
+  await hostPage.getByTestId('music-mute-btn').click();
+  await hostPage.reload();
+  await expect(hostPage.getByTestId('music-volume-pct')).toHaveText('40%');
 
   // 5. Ready up -> Intro -> Multiverse Hub
   await hostPage.getByRole('button', { name: /Report for Duty/i }).click();
@@ -159,7 +175,9 @@ test('full two-player multiplayer adventure from Lobby to Universe 99 Finale (de
   }
 
   // 6. Game 1: Jimmy Jab Basketball
+  await expect(hostPage.locator('html')).toHaveAttribute('data-music-track', 'run_away');
   await hostPage.getByTestId('portal-basketball').click();
+  await expect(hostPage.locator('html')).toHaveAttribute('data-music-track', 'no_rules');
   await expect(hostPage.getByRole('heading', { name: 'JIMMY JAB BASKETBALL' })).toBeVisible();
   await expect(guestPage.getByRole('heading', { name: 'JIMMY JAB BASKETBALL' })).toBeVisible();
 
@@ -204,8 +222,9 @@ test('full two-player multiplayer adventure from Lobby to Universe 99 Finale (de
   await guestPage.getByTestId('bball-continue-btn').click();
   console.log('[E2E] Basketball completed');
 
-  // Verify unskippable fullscreen Coffee Mug fragment cutscene plays and finishes cleanly
+  // Verify unskippable fullscreen Coffee Mug fragment cutscene plays Sugar Rush Ride and finishes cleanly
   await expect(hostPage.getByTestId('fragment-cutscene-overlay')).toBeVisible({ timeout: 5_000 });
+  await expect(hostPage.locator('html')).toHaveAttribute('data-music-track', 'sugar_rush_ride');
   await expect(hostPage.getByTestId('fragment-cutscene-overlay').getByRole('button', { name: /Skip/i })).toHaveCount(0);
   await expect(hostPage.getByTestId('fragment-cutscene-overlay')).toBeHidden({ timeout: 12_000 });
   await expect(guestPage.getByTestId('fragment-cutscene-overlay')).toBeHidden({ timeout: 12_000 });
@@ -316,6 +335,7 @@ test('full two-player multiplayer adventure from Lobby to Universe 99 Finale (de
   // 9. Universe 99 Unlocked!
   await expect(hostPage.getByTestId('portal-finale')).toBeEnabled();
   await guestPage.getByTestId('portal-finale').click();
+  await expect(guestPage.locator('html')).toHaveAttribute('data-music-track', 'nap_of_a_star', { timeout: 6_000 });
 
   await expect(guestPage.getByTestId('finale-dialogue-text')).toBeVisible();
   for (let b = 0; b < 5; b++) {

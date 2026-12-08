@@ -11,6 +11,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { useRoomSession } from '@/lib/multiplayer/useRoomSession';
+import { computeUnoIntensityScene, type MusicSceneId } from '@shared/soundtrack';
+import { musicManager } from '@/lib/audio/musicManager';
 import { Starfield } from '@/components/pixel/Starfield';
 import { soundEngine } from '@/lib/audio/soundEngine';
 import { ArcadeHUD } from '@/components/ui/ArcadeHUD';
@@ -44,10 +46,13 @@ export const App: React.FC = () => {
   const [cutsceneFragment, setCutsceneFragment] = useState<number | null>(null);
   const prevRoomIdRef = useRef<string | null>(null);
   const prevFragmentsRef = useRef<number | null>(null);
+  const unoSceneRef = useRef<MusicSceneId>('uno_open');
+  const postWhiteoutSilenceRef = useRef(false);
 
   useEffect(() => {
     soundEngine.installGlobalClickSounds();
     soundEngine.preload();
+    musicManager.installLifecycleHooks();
   }, []);
 
   useEffect(() => {
@@ -61,6 +66,117 @@ export const App: React.FC = () => {
   const pub = snapshot?.publicState ?? null;
   const priv = snapshot?.playerState ?? null;
   const mySeat = session?.seat ?? priv?.seat ?? 'host';
+
+  // Single global continuous background music director
+  useEffect(() => {
+    if (cutsceneFragment !== null) {
+      musicManager.transitionToScene('mug_awakening', { fadeInMs: 1100 });
+      musicManager.preloadUpcoming(cutsceneFragment >= 3 ? ['universe_99'] : ['hub']);
+      if (cutsceneFragment >= 3) {
+        postWhiteoutSilenceRef.current = true;
+      }
+      return;
+    }
+
+    if (!pub) {
+      unoSceneRef.current = 'uno_open';
+      musicManager.transitionToScene('opening');
+      musicManager.preloadUpcoming(['lobby']);
+      return;
+    }
+
+    if (pub.phase !== 'uno') {
+      unoSceneRef.current = 'uno_open';
+    }
+
+    // Pause / Intro story gentle audio ducking (Finale & UNO handle their own finer ducking)
+    if (pub.pauseRequest.requestedBy || pub.phase === 'intro') {
+      musicManager.setDucking(0.42, 500);
+    } else if (pub.phase !== 'finale' && pub.phase !== 'uno') {
+      musicManager.setDucking(1.0, 600);
+    }
+
+    switch (pub.phase) {
+      case 'lobby':
+      case 'intro': {
+        musicManager.transitionToScene('lobby');
+        musicManager.preloadUpcoming(['hub']);
+        break;
+      }
+      case 'hub': {
+        musicManager.transitionToScene('hub', { fadeInMs: 2000 });
+        if (!pub.completedGames.includes('basketball')) {
+          musicManager.preloadUpcoming(['basketball']);
+        } else if (!pub.completedGames.includes('doodle')) {
+          musicManager.preloadUpcoming(['doodle_play']);
+        } else if (!pub.completedGames.includes('uno')) {
+          musicManager.preloadUpcoming(['uno_open']);
+        } else {
+          musicManager.preloadUpcoming(['universe_99']);
+        }
+        break;
+      }
+      case 'basketball': {
+        musicManager.transitionToScene('basketball', { fadeInMs: 1500 });
+        musicManager.preloadUpcoming(['mug_awakening', 'doodle_play']);
+        break;
+      }
+      case 'doodle': {
+        const isReveal = pub.doodle?.roundStatus === 'reveal' || pub.doodle?.roundStatus === 'gallery';
+        musicManager.transitionToScene(isReveal ? 'doodle_reveal' : 'doodle_play', {
+          fadeInMs: isReveal ? 1400 : 1500,
+        });
+        musicManager.preloadUpcoming(isReveal ? ['mug_awakening'] : ['doodle_reveal']);
+        break;
+      }
+      case 'doodle_bonus': {
+        const isResult = pub.doodleBonus?.status === 'round_result';
+        musicManager.transitionToScene(isResult ? 'doodle_reveal' : 'doodle_play', {
+          fadeInMs: 1400,
+        });
+        break;
+      }
+      case 'uno': {
+        if (pub.uno) {
+          const maxHand = Math.max(pub.uno.handCounts.host, pub.uno.handCounts.guest);
+          const minHand = Math.min(pub.uno.handCounts.host, pub.uno.handCounts.guest);
+          const nextUnoScene = computeUnoIntensityScene(
+            {
+              turnCount: pub.uno.turnCount,
+              pendingDrawCount: pub.uno.pendingDrawCount,
+              maxHandCount: maxHand,
+              minHandCount: minHand,
+              unoThreatActive: pub.uno.unoVulnerableSeat !== null,
+              completed: pub.uno.stage === 'completed',
+            },
+            unoSceneRef.current
+          );
+          const isInitial = musicManager.getState().currentScene?.startsWith('uno_') !== true;
+          unoSceneRef.current = nextUnoScene;
+          musicManager.transitionToScene(nextUnoScene, {
+            fadeInMs: isInitial ? 1500 : 1900,
+            respectUnoCooldown: !isInitial,
+          });
+          // Selectively preload next escalation stage or Coffee Mug climax near completion
+          if (nextUnoScene === 'uno_open') musicManager.preloadUpcoming(['uno_mid']);
+          else if (nextUnoScene === 'uno_mid') musicManager.preloadUpcoming(['uno_chaos']);
+          else if (nextUnoScene === 'uno_chaos') musicManager.preloadUpcoming(['uno_final']);
+          else musicManager.preloadUpcoming(['mug_awakening']);
+        }
+        break;
+      }
+      case 'finale': {
+        const useWhiteoutPause = postWhiteoutSilenceRef.current;
+        postWhiteoutSilenceRef.current = false;
+        // Brief 1s post-whiteout silence then slow 4.2s emotional fade into Nap of a Star
+        musicManager.transitionToScene('universe_99', {
+          fadeInMs: 4200,
+          delayMs: useWhiteoutPause ? 1000 : 0,
+        });
+        break;
+      }
+    }
+  }, [cutsceneFragment, pub]);
 
   // Trigger unskippable full-screen Coffee Mug cutscene whenever fragments increase cleanly
   useEffect(() => {

@@ -8,6 +8,7 @@ import type {
   UnoColor,
 } from '@shared/types';
 import { THEME_TOKENS } from '@/theme/theme';
+import { musicManager } from '@/lib/audio/musicManager';
 import { soundEngine } from '@/lib/audio/soundEngine';
 import { PixelAvatar } from '@/components/pixel/PixelAvatars';
 import { BalloonArchSprite, CheddarSprite } from '@/components/pixel/PixelProps';
@@ -106,6 +107,18 @@ export const UnoNoMercyGame: React.FC<UnoNoMercyGameProps> = ({
     }, 3800);
     return () => window.clearTimeout(t);
   }, [uno.lastSurpriseEvent]);
+
+  // Smoothly duck background music while surprise banner or modal dialogue demands attention
+  useEffect(() => {
+    if (activeOverlay) {
+      musicManager.setDucking(0.42, 350);
+    } else {
+      musicManager.setDucking(1.0, 650);
+    }
+    return () => {
+      musicManager.setDucking(1.0, 500);
+    };
+  }, [activeOverlay]);
 
   // Victory / Lose audio jingle when hand finishes
   useEffect(() => {

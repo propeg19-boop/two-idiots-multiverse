@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { musicManager } from '@/lib/audio/musicManager';
 import { soundEngine } from '@/lib/audio/soundEngine';
+import { MusicVolumeControl } from '@/components/ui/MusicVolumeControl';
 
 interface FragmentCutsceneOverlayProps {
   fragmentNumber: number;
@@ -7,8 +9,8 @@ interface FragmentCutsceneOverlayProps {
 }
 
 /**
- * Unskippable full-screen Coffee Mug Reality Fragment cutscene triggered
- * every time players recover a new fragment (1/3, 2/3, 3/3).
+ * Unskippable full-screen Coffee Mug Awakening cutscene triggered whenever a fragment (1/3..3/3)
+ * is collected. Synchronized with Sugar Rush Ride (build-up -> 4.8s laser pillar drop -> whiteout fade).
  */
 export const FragmentCutsceneOverlay: React.FC<FragmentCutsceneOverlayProps> = ({
   fragmentNumber,
@@ -16,7 +18,7 @@ export const FragmentCutsceneOverlay: React.FC<FragmentCutsceneOverlayProps> = (
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const completedRef = useRef(false);
-  const [muted, setMuted] = useState(false);
+  const fadeStartedRef = useRef(false);
   const [fallbackMode, setFallbackMode] = useState(false);
 
   const finish = () => {
@@ -27,29 +29,25 @@ export const FragmentCutsceneOverlay: React.FC<FragmentCutsceneOverlayProps> = (
   };
 
   useEffect(() => {
-    soundEngine.stopAmbient();
     soundEngine.stopResultClips();
+    fadeStartedRef.current = false;
 
     const v = videoRef.current;
     if (v) {
+      // Muted so embedded video audio never conflicts with Sugar Rush Ride
+      v.muted = true;
       v.currentTime = 0;
       const playPromise = v.play();
       if (playPromise && typeof playPromise.catch === 'function') {
         playPromise.catch(() => {
-          // If browser blocks unmuted autoplay, auto-mute and start immediately (cutscene cannot freeze)
-          v.muted = true;
-          setMuted(true);
-          v.play().catch(() => {
-            setFallbackMode(true);
-          });
+          setFallbackMode(true);
         });
       }
     }
 
-    // Safety cap in case browser stalls video ended event
     const safetyTimer = window.setTimeout(() => {
       finish();
-    }, 22_000);
+    }, 16_000);
 
     return () => window.clearTimeout(safetyTimer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -57,18 +55,28 @@ export const FragmentCutsceneOverlay: React.FC<FragmentCutsceneOverlayProps> = (
 
   useEffect(() => {
     if (!fallbackMode) return;
+    const whiteoutFadeTimer = window.setTimeout(() => {
+      musicManager.fadeToSilence(1000);
+    }, 1800);
     const timer = window.setTimeout(() => {
       finish();
     }, 2800);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(whiteoutFadeTimer);
+      window.clearTimeout(timer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fallbackMode]);
 
-  const toggleSound = () => {
+  const handleTimeUpdate = () => {
     const v = videoRef.current;
-    if (!v) return;
-    v.muted = !v.muted;
-    setMuted(v.muted);
+    if (!v || fadeStartedRef.current) return;
+    const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 7.93;
+    // Fade Sugar Rush Ride cleanly into silence during final 1.4s pure-white transition
+    if (v.currentTime >= Math.max(4.8, dur - 1.45)) {
+      fadeStartedRef.current = true;
+      musicManager.fadeToSilence(1300);
+    }
   };
 
   return (
@@ -79,10 +87,12 @@ export const FragmentCutsceneOverlay: React.FC<FragmentCutsceneOverlayProps> = (
       aria-modal="true"
       aria-label={`Reality Fragment ${fragmentNumber} Coffee Mug Cutscene`}
     >
+      <MusicVolumeControl floating />
+
       {/* Top Cinematic Header */}
-      <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full bg-[#101022]/90 border-2 border-[#FFD166] shadow-[0_4px_0_#09091A] text-center">
+      <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full bg-[#101022]/90 border-2 border-[#FFD166] shadow-[0_4px_0_#09091A] text-center max-w-[85vw]">
         <span className="font-pixel text-xs sm:text-sm tracking-widest text-[#FFD166]">
-          ☕ REALITY FRAGMENT 0{fragmentNumber} / 03 COLLECTED • UNLOCKING CUTSCENE
+          ☕ REALITY FRAGMENT 0{fragmentNumber} / 03 COLLECTED • COFFEE MUG AWAKENING
         </span>
       </div>
 
@@ -91,16 +101,17 @@ export const FragmentCutsceneOverlay: React.FC<FragmentCutsceneOverlayProps> = (
           ref={videoRef}
           src="/cutscenes/coffee-mug-cutscene.mp4"
           autoPlay
+          muted
           playsInline
           disablePictureInPicture
           controls={false}
           controlsList="nodownload noplaybackrate nofullscreen"
+          onTimeUpdate={handleTimeUpdate}
           onEnded={finish}
           onError={() => setFallbackMode(true)}
           className="w-full h-full object-contain bg-[#070714]"
         />
       ) : (
-        /* Graceful fallback (e.g. headless browsers lacking MP4 codecs) */
         <div className="relative flex flex-col items-center justify-center p-6 text-center space-y-5 animate-pulse">
           <img
             src="/cutscenes/coffee-mug-fragment.jpg"
@@ -113,17 +124,6 @@ export const FragmentCutsceneOverlay: React.FC<FragmentCutsceneOverlayProps> = (
               : `COFFEE MUG SHARD 0${fragmentNumber} RECOVERED!`}
           </div>
         </div>
-      )}
-
-      {/* Optional Unmute button if browser muted autoplay — NO Skip button */}
-      {muted && !fallbackMode && (
-        <button
-          type="button"
-          onClick={toggleSound}
-          className="arcade-btn btn-gold absolute bottom-6 right-6 z-30 px-4 py-2 text-xs font-pixel"
-        >
-          🔊 Unmute Cutscene Audio
-        </button>
       )}
     </div>
   );
