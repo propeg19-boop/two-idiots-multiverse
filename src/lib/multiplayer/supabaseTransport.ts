@@ -179,45 +179,92 @@ export class SupabaseTransport implements MultiplayerTransport {
     onConnectionChange: (status: 'connected' | 'reconnecting' | 'disconnected') => void
   ): () => void {
     const supabase = this.requireClient();
+    let cancelled = false;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let lastDeliveredAt = Date.now();
+    let pollTimer: number | null = null;
+
     const refetch = () => {
-      void this.fetchSnapshot(session).then(onSnapshot).catch(() => undefined);
+      if (cancelled) return;
+      void this.fetchSnapshot(session)
+        .then((snap) => {
+          if (cancelled) return;
+          lastDeliveredAt = Date.now();
+          onSnapshot(snap);
+        })
+        .catch(() => undefined);
     };
 
-    const channel = supabase
-      .channel(`room:${session.roomId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'public_state',
-          filter: `room_id=eq.${session.roomId}`,
-        },
-        () => refetch()
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'player_state',
-          filter: `room_id=eq.${session.roomId}`,
-        },
-        () => refetch()
-      )
-      .subscribe((status) => {
-        if (status === 'SUBSCRIBED') {
-          onConnectionChange('connected');
+    const startRealtime = async () => {
+      // Ensure auth JWT is restored and explicitly bound to the Realtime socket BEFORE subscribing
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (accessToken) {
+        await supabase.realtime.setAuth(accessToken);
+      }
+      if (cancelled) return;
+
+      channel = supabase
+        .channel(`room:${session.roomId}`)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'public_state',
+            filter: `room_id=eq.${session.roomId}`,
+          },
+          () => refetch()
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'player_state',
+            filter: `room_id=eq.${session.roomId}`,
+          },
+          () => refetch()
+        )
+        .subscribe((status) => {
+          if (cancelled) return;
+          if (status === 'SUBSCRIBED') {
+            onConnectionChange('connected');
+            refetch();
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            onConnectionChange('reconnecting');
+          } else if (status === 'CLOSED') {
+            onConnectionChange('disconnected');
+          }
+        });
+    };
+
+    void startRealtime();
+
+    // Re-bind auth token on session refresh and gently poll version as a mobile/network resilience net
+    const { data: authSub } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (nextSession?.access_token) {
+        void supabase.realtime.setAuth(nextSession.access_token);
+      }
+    });
+
+    if (typeof window !== 'undefined') {
+      pollTimer = window.setInterval(() => {
+        if (Date.now() - lastDeliveredAt >= 1800) {
           refetch();
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          onConnectionChange('reconnecting');
-        } else if (status === 'CLOSED') {
-          onConnectionChange('disconnected');
         }
-      });
+      }, 1800);
+    }
 
     return () => {
-      void supabase.removeChannel(channel);
+      cancelled = true;
+      if (pollTimer !== null && typeof window !== 'undefined') {
+        window.clearInterval(pollTimer);
+      }
+      authSub.subscription.unsubscribe();
+      if (channel) {
+        void supabase.removeChannel(channel);
+      }
     };
   }
 }

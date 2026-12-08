@@ -116,6 +116,7 @@ export function useRoomSession() {
           if (prev && snap.publicState.version < prev.publicState.version) {
             return prev;
           }
+          versionRef.current = snap.publicState.version;
           return snap;
         });
       },
@@ -185,6 +186,7 @@ export function useRoomSession() {
       }
 
       if (res.snapshot) {
+        versionRef.current = res.snapshot.publicState.version;
         setSnapshot(res.snapshot);
       }
       if (res.status === 'error') {

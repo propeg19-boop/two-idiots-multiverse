@@ -374,6 +374,37 @@ Deno.serve(async (req) => {
         throw new Error(commitErr?.message || 'Atomic state transition failed');
       }
 
+      // On optimistic version conflict in DB lock, fetch actual committed DB state so client can retry cleanly
+      if (commitRes.status !== 'ok') {
+        const { data: latestPub } = await admin
+          .from('public_state')
+          .select('state')
+          .eq('room_id', envelope.roomId)
+          .single();
+        const { data: latestPriv } = await admin
+          .from('private_state')
+          .select('state')
+          .eq('room_id', envelope.roomId)
+          .single();
+        const latestSnap = sanitizeRoomSnapshot(
+          { publicState: latestPub!.state, privateState: latestPriv!.state },
+          seat
+        );
+        return new Response(
+          JSON.stringify({
+            status: commitRes.status,
+            version: commitRes.version,
+            errorCode: commitRes.errorCode,
+            message:
+              commitRes.errorCode === 'STALE_VERSION'
+                ? 'State updated concurrently; syncing latest state.'
+                : undefined,
+            snapshot: latestSnap,
+          }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
       const mySnap = seat === 'host' ? hostSnap : guestSnap;
       return new Response(
         JSON.stringify({
