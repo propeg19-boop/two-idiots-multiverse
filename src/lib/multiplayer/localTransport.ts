@@ -16,7 +16,7 @@ async function parseLocalApiJson(res: Response): Promise<Record<string, unknown>
   const ct = res.headers.get('content-type') ?? '';
   if (!ct.includes('application/json')) {
     throw new Error(
-      'Multiplayer server endpoint not found. On Vercel, add VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY, or click "Solo Test Mode" to play right now!'
+      'Multiplayer backend not configured on Vercel yet. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in Vercel Environment Variables (and deploy Supabase migrations + game-action Edge Function), or test locally via npm run dev.'
     );
   }
   return (await res.json()) as Record<string, unknown>;

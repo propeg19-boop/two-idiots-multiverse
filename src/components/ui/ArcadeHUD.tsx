@@ -9,11 +9,6 @@ interface ArcadeHUDProps {
   publicState: PublicRoomState;
   mySeat: Seat;
   connectionStatus: 'connected' | 'reconnecting' | 'disconnected';
-  testMode?: boolean;
-  onSwitchTestSeat?: (seat: Seat) => void;
-  onTestJump?: (
-    target: 'lobby' | 'hub' | 'basketball' | 'doodle' | 'doodle_bonus' | 'uno' | 'finale'
-  ) => void;
   reducedMotion: boolean;
   onToggleReducedMotion: () => void;
   onPauseToggle: () => void;
@@ -43,9 +38,6 @@ export const ArcadeHUD: React.FC<ArcadeHUDProps> = ({
   publicState,
   mySeat,
   connectionStatus,
-  testMode = false,
-  onSwitchTestSeat,
-  onTestJump,
   reducedMotion,
   onToggleReducedMotion,
   onPauseToggle,
@@ -215,68 +207,6 @@ export const ArcadeHUD: React.FC<ArcadeHUDProps> = ({
                 ? 'The Pontiac Bandit escaped again. Reconnecting to Precinct...'
                 : `${partner?.displayName ?? 'Partner'} temporarily disconnected — waiting for reconnect.`}
             </span>
-          </div>
-        )}
-        {/* Solo Test Mode Bar (Single-device dual-seat simulator + universe quick-jump) */}
-        {testMode && (
-          <div
-            data-testid="test-mode-bar"
-            className="mt-2 arcade-panel-dark px-3 py-2 flex flex-wrap items-center justify-between gap-2 border-2 border-[#FFD166]/65"
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2 py-0.5 rounded bg-[#FFD166] text-[#09091A] text-[10px] font-pixel font-bold">
-                SOLO TEST MODE
-              </span>
-              <span className="text-[11px] text-slate-300">Control Seat:</span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  data-testid="test-seat-host"
-                  onClick={() => onSwitchTestSeat?.('host')}
-                  className={`arcade-btn px-2.5 py-1 min-h-[28px] text-[11px] font-pixel ${
-                    mySeat === 'host' ? 'btn-energy' : 'btn-slate'
-                  }`}
-                >
-                  {host?.displayName ?? 'Leo'} (Host)
-                </button>
-                <button
-                  type="button"
-                  data-testid="test-seat-guest"
-                  onClick={() => onSwitchTestSeat?.('guest')}
-                  className={`arcade-btn px-2.5 py-1 min-h-[28px] text-[11px] font-pixel ${
-                    mySeat === 'guest' ? 'btn-love' : 'btn-slate'
-                  }`}
-                >
-                  {guest?.displayName ?? 'Birthday VIP'} (VIP)
-                </button>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1">
-              <span className="text-[11px] text-slate-300 mr-1">Jump:</span>
-              {(
-                [
-                  ['hub', 'Hub'],
-                  ['basketball', 'Hoops'],
-                  ['doodle', 'Doodle'],
-                  ['doodle_bonus', 'Draw&Guess'],
-                  ['uno', 'UNO'],
-                  ['finale', 'Finale'],
-                ] as const
-              ).map(([target, label]) => (
-                <button
-                  key={target}
-                  type="button"
-                  data-testid={`test-jump-${target}`}
-                  onClick={() => onTestJump?.(target)}
-                  className={`arcade-btn px-2 py-1 min-h-[28px] text-[10px] font-pixel ${
-                    publicState.phase === target ? 'btn-portal' : 'btn-slate'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
           </div>
         )}
       </header>

@@ -12,7 +12,6 @@ interface OpeningScreenProps {
   transportMode: 'supabase' | 'local-server';
   onCreateUniverse: (name: string, avatar: AvatarId) => Promise<void>;
   onJoinUniverse: (caseNumber: string, name: string, avatar: AvatarId) => Promise<void>;
-  onStartTestMode: () => void;
   onClearError: () => void;
 }
 
@@ -22,7 +21,6 @@ export const OpeningScreen: React.FC<OpeningScreenProps> = ({
   transportMode,
   onCreateUniverse,
   onJoinUniverse,
-  onStartTestMode,
   onClearError,
 }) => {
   const [mode, setMode] = useState<'menu' | 'create' | 'join'>('menu');
@@ -123,25 +121,13 @@ export const OpeningScreen: React.FC<OpeningScreenProps> = ({
                 </button>
               </div>
 
-              <div className="pt-1 flex flex-col items-center gap-2.5">
+              <div className="pt-1">
                 <button
                   type="button"
                   onClick={() => handleSelectMode('join')}
                   className="text-xs font-semibold text-[#FFD166] hover:text-white underline underline-offset-4"
                 >
                   Enter Confidential Case Number
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="test-mode-btn"
-                  onClick={() => {
-                    soundEngine.startAmbient('cosmic');
-                    onStartTestMode();
-                  }}
-                  className="arcade-btn btn-gold px-4 py-2 min-h-[38px] text-xs font-pixel tracking-wide"
-                >
-                  Solo Test Mode (1 Device — Control Both Players)
                 </button>
               </div>
             </div>

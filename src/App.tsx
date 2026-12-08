@@ -28,7 +28,6 @@ import { Universe99Finale } from '@/games/finale/Universe99Finale';
 export const App: React.FC = () => {
   const {
     mode,
-    testMode,
     session,
     snapshot,
     connectionStatus,
@@ -37,9 +36,6 @@ export const App: React.FC = () => {
     clearError,
     createRoom,
     joinRoom,
-    startTestMode,
-    switchTestSeat,
-    testJumpPhase,
     dispatchAction,
     leaveRoom,
   } = useRoomSession();
@@ -129,9 +125,6 @@ export const App: React.FC = () => {
             publicState={pub}
             mySeat={mySeat}
             connectionStatus={connectionStatus}
-            testMode={testMode}
-            onSwitchTestSeat={switchTestSeat}
-            onTestJump={testJumpPhase}
             reducedMotion={reducedMotion}
             onToggleReducedMotion={() => setReducedMotion((v) => !v)}
             onPauseToggle={() => void dispatchAction('PAUSE_TOGGLE')}
@@ -156,7 +149,6 @@ export const App: React.FC = () => {
                 transportMode={mode}
                 onCreateUniverse={createRoom}
                 onJoinUniverse={joinRoom}
-                onStartTestMode={startTestMode}
                 onClearError={clearError}
               />
             </motion.div>
