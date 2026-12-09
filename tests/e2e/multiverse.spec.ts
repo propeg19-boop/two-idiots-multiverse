@@ -381,6 +381,36 @@ test('full two-player multiplayer adventure from Lobby to Universe 99 Finale (de
   await expect(hostPage.getByTestId('finale-birthday-message')).toBeVisible();
   await expect(guestPage.getByTestId('finale-video-section')).toBeVisible();
   await expect(guestPage.getByText(/Song Written For You/i)).toHaveCount(0);
+
+  const finaleVideo = guestPage.getByTestId('finale-video-section').locator('video');
+  if ((await finaleVideo.count()) > 0) {
+    await expect(finaleVideo).toBeVisible();
+    await expect
+      .poll(
+        async () =>
+          finaleVideo.evaluate((v: HTMLVideoElement) => ({
+            readyState: v.readyState,
+            videoWidth: v.videoWidth,
+            videoHeight: v.videoHeight,
+            duration: Number.isFinite(v.duration) ? Math.round(v.duration) : 0,
+            src: v.currentSrc,
+            err: v.error ? v.error.code : null,
+          })),
+        { timeout: 10_000 }
+      )
+      .toMatchObject({ err: null });
+    const meta = await finaleVideo.evaluate((v: HTMLVideoElement) => ({
+      readyState: v.readyState,
+      videoWidth: v.videoWidth,
+      videoHeight: v.videoHeight,
+      duration: v.duration,
+      src: v.currentSrc,
+    }));
+    console.log('[E2E] Finale Video Meta:', JSON.stringify(meta));
+    expect(meta.videoWidth).toBeGreaterThan(0);
+    expect(meta.duration).toBeGreaterThan(0);
+  }
+
   await hostPage.screenshot({ path: 'test-results/rework-04-finale-desktop.png' });
   await guestPage.screenshot({ path: 'test-results/rework-04-finale-mobile.png' });
 

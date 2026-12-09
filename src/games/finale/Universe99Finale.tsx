@@ -256,7 +256,7 @@ export const Universe99Finale: React.FC<Universe99FinaleProps> = ({
                       setPersonalVideoPlaying(false);
                       setVideoMissing(true);
                     }}
-                    className="w-full max-h-[440px] rounded-lg border-2 border-[#09091A] bg-black"
+                    className="mx-auto block w-auto max-w-full max-h-[520px] rounded-lg border-2 border-[#09091A] bg-black"
                   />
                 );
               }
