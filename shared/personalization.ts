@@ -208,24 +208,9 @@ export const DEFAULT_PERSONALIZATION: PersonalizationConfig = {
     cuteEditTitle: 'Her Birthday Edit',
     cuteEditVideoUrl: '',
     videoUrl: '',
-    memories: [
-      {
-        id: 'mem-1',
-        title: 'Placeholder Memory 01',
-        caption: 'Replace with one of your favorite real photos & inside jokes in src/config/personalization.ts.',
-        dateLabel: 'Memory #1',
-        imageUrl: '',
-      },
-      {
-        id: 'mem-2',
-        title: 'Placeholder Memory 02',
-        caption: 'Add another snapshot, short story, or funny moment here.',
-        dateLabel: 'Memory #2',
-        imageUrl: '',
-      },
-    ],
+    memories: [],
     finalBirthdayMessage:
-      'Happy Birthday to my favorite human and partner-in-chaos across every single universe. Between questionable doodles, illegal UNO stacks, and sharing our one brain cell every day — thank you for being endlessly funny, weird, and completely irreplaceable. Nine-Nine, and always yours. — Leo',
+      'Happy Birthday to my favorite hooman and partner-in-chaos across every single universe! Thank you for being endlessly funny, weird, cute, adorable, sexy, and completely irreplaceable. Always yours, Leo.',
     credits: [
       { role: 'Main Character & Birthday Legend', name: 'You' },
       { role: 'Professional Nuisance & Co-Pilot', name: 'Leo' },

@@ -380,6 +380,8 @@ test('full two-player multiplayer adventure from Lobby to Universe 99 Finale (de
   await guestPage.getByTestId('finale-unlock-btn').click();
 
   await expect(guestPage.getByTestId('finale-birthday-message')).toBeVisible();
+  await expect(guestPage.getByTestId('finale-birthday-message')).toContainText(/Always yours, Leo\./i);
+  await expect(guestPage.getByText(/Placeholder Memory/i)).toHaveCount(0);
   await expect(hostPage.getByTestId('finale-birthday-message')).toBeVisible();
   await expect(guestPage.getByTestId('finale-video-section')).toBeVisible();
   await expect(guestPage.getByText(/Song Written For You/i)).toHaveCount(0);
