@@ -371,13 +371,22 @@ test('full two-player multiplayer adventure from Lobby to Universe 99 Finale (de
 
   await expect(guestPage.getByTestId('finale-letter-input')).toBeVisible({ timeout: 10_000 });
 
-  // Wrong code rejected, correct code NINE-NINE unlocks finale
+  // Wrong code rejected, backup code HELP unlocks finale + renders exact on-screen letter
   await guestPage.getByTestId('finale-letter-input').fill('WRONG');
   await guestPage.getByTestId('finale-unlock-btn').click();
   await expect(guestPage.getByRole('alert')).toBeVisible();
 
-  await guestPage.getByTestId('finale-letter-input').fill('NINE-NINE');
+  await guestPage.getByTestId('finale-letter-input').fill('HELP');
   await guestPage.getByTestId('finale-unlock-btn').click();
+
+  await expect(guestPage.getByTestId('finale-backup-letter')).toBeVisible();
+  await expect(guestPage.getByTestId('finale-backup-letter')).toContainText(
+    'AYOOOO ITS FINALLY YOUR BIRTHDAYYY LEZZZ GOOOOOOO'
+  );
+  await expect(guestPage.getByTestId('finale-backup-letter')).toContainText(
+    'IN THIS UNIVERSE AND EVERY OTHER STUPID UNIVERSE OUT THERE.'
+  );
+  await expect(hostPage.getByTestId('finale-backup-letter')).toBeVisible();
 
   await expect(guestPage.getByTestId('finale-birthday-message')).toBeVisible();
   await expect(guestPage.getByTestId('finale-birthday-message')).toContainText(/Always yours, Leo\./i);

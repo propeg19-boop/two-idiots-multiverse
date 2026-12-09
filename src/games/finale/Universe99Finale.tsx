@@ -242,9 +242,26 @@ export const Universe99Finale: React.FC<Universe99FinaleProps> = ({
         </section>
       )}
 
-      {/* Unlocked Birthday Edit, Message, Memories & Credits */}
+      {/* Unlocked Birthday Letter (if HELP backup code used), Video Edits, Message & Credits */}
       {isAtFinalBeat && finale.letterUnlocked && (
         <div className="space-y-6">
+          {finale.letterBackupOpened && (
+            <section
+              data-testid="finale-backup-letter"
+              className="arcade-panel-paper p-5 sm:p-8 space-y-4 text-[#4A3525] shadow-[0_6px_0_#4A3525]"
+            >
+              <div className="border-b-2 border-dashed border-[#4A3525]/35 pb-3 flex flex-wrap items-center justify-between gap-2">
+                <span className="px-2.5 py-0.5 rounded bg-[#D64550] border-2 border-[#4A3525] text-[10px] font-pixel font-bold uppercase tracking-widest text-white">
+                  BACKUP HANDWRITTEN LETTER • UNSEALED
+                </span>
+                <span className="text-xs font-pixel font-bold text-[#5C4033]">FROM LEO</span>
+              </div>
+              <div className="whitespace-pre-line text-sm sm:text-base font-medium leading-relaxed text-[#3A271A]">
+                {PERSONALIZATION.finale.backupLetterText}
+              </div>
+            </section>
+          )}
+
           {/* Dedicated Birthday Edit Screening Room (supports 1 or 2+ uploaded edits seamlessly) */}
           <section data-testid="finale-video-section" className="arcade-panel p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">

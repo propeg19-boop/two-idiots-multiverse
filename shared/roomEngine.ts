@@ -471,6 +471,7 @@ export function dispatchRoomAction(
         beatIndex: 0,
         letterRequired: config.finale.letterCodeEnabled,
         letterUnlocked: !config.finale.letterCodeEnabled,
+        letterBackupOpened: false,
         unlockAttempts: 0,
         songPlayTriggeredAt: null,
         songPlaying: false,
@@ -1182,7 +1183,9 @@ export function dispatchRoomAction(
         return { ok: false, errorCode: 'INVALID_PHASE', message: 'Not in Universe 99.' };
       }
       const code = String(action.payload.code ?? '').trim().toUpperCase();
-      if (!code || code !== priv.finaleSecretCode) {
+      const backupCode = config.finale.backupLetterCode.trim().toUpperCase();
+      const isBackupCode = Boolean(backupCode) && code === backupCode;
+      if (!code || (code !== priv.finaleSecretCode && !isBackupCode)) {
         return {
           ok: false,
           errorCode: 'INVALID_LETTER_CODE',
@@ -1198,9 +1201,12 @@ export function dispatchRoomAction(
             finale: {
               ...pub.finale,
               letterUnlocked: true,
+              letterBackupOpened: isBackupCode || Boolean(pub.finale.letterBackupOpened),
               unlockAttempts: pub.finale.unlockAttempts + 1,
             },
-            lastNotification: 'Wax seal broken. Finale song & keepsakes unlocked.',
+            lastNotification: isBackupCode
+              ? 'Backup plan activated! Birthday letter opened on screen.'
+              : 'Wax seal broken. Finale keepsakes unlocked.',
           },
           priv,
           now

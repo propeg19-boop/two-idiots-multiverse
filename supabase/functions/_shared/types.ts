@@ -232,6 +232,7 @@ export interface FinalePublicState {
   beatIndex: number;
   letterRequired: boolean;
   letterUnlocked: boolean;
+  letterBackupOpened?: boolean;
   unlockAttempts: number;
   songPlayTriggeredAt: number | null;
   songPlaying: boolean;

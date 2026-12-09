@@ -194,6 +194,40 @@ describe('Authoritative Room Engine & Security Boundaries', () => {
     expect(room.publicState.fragments).toBe(1);
     expect(room.publicState.basketball?.scores.host).toBe(0);
 
+    // Verify Universe 99 unlock accepts HELP backup code and flags letterBackupOpened
+    const enterF = dispatchRoomAction(
+      {
+        ...room,
+        publicState: {
+          ...room.publicState,
+          phase: 'hub',
+          completedGames: ['basketball', 'doodle', 'uno'],
+          fragments: 3,
+        },
+      },
+      'host',
+      {
+        roomId: 'room-1',
+        actionId: 'a14',
+        expectedVersion: room.publicState.version,
+        type: 'ENTER_GAME',
+        payload: { gameId: 'finale' },
+      }
+    );
+    if (!enterF.ok) throw new Error(enterF.message);
+    room = enterF.state;
+
+    const unlockBackup = dispatchRoomAction(room, 'guest', {
+      roomId: 'room-1',
+      actionId: 'a15',
+      expectedVersion: room.publicState.version,
+      type: 'FINALE_UNLOCK_LETTER',
+      payload: { code: 'HELP' },
+    });
+    if (!unlockBackup.ok) throw new Error(unlockBackup.message);
+    expect(unlockBackup.state.publicState.finale?.letterUnlocked).toBe(true);
+    expect(unlockBackup.state.publicState.finale?.letterBackupOpened).toBe(true);
+
     // Snapshot sanitization checks
     const hostSnap = sanitizeRoomSnapshot(room, 'host');
     expect(JSON.stringify(hostSnap)).not.toContain('finaleSecretCode');
