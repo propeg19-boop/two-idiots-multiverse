@@ -39,13 +39,15 @@ export default defineConfig(({ mode }) => {
   const personalDir = path.resolve(__dirname, 'public/personal');
   const videoExts = new Set(['.mp4', '.webm', '.mov', '.m4v']);
   let detectedPersonalVideo = '';
+  let detectedPersonalVideos: string[] = [];
   if (fs.existsSync(personalDir)) {
     const files = fs
       .readdirSync(personalDir)
       .filter((f) => videoExts.has(path.extname(f).toLowerCase()))
       .sort();
+    detectedPersonalVideos = files.map((f) => `/personal/${f}`);
     if (files.length > 0) {
-      detectedPersonalVideo = `/personal/${files[0]}`;
+      detectedPersonalVideo = detectedPersonalVideos[0];
     }
   }
 
@@ -53,6 +55,9 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), tailwindcss(), localMultiplayerPlugin()],
     define: {
       'import.meta.env.VITE_PERSONAL_VIDEO_URL': JSON.stringify(detectedPersonalVideo),
+      'import.meta.env.VITE_PERSONAL_VIDEOS_JSON': JSON.stringify(
+        JSON.stringify(detectedPersonalVideos)
+      ),
       ...(supabaseUrl
         ? { 'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(supabaseUrl) }
         : {}),

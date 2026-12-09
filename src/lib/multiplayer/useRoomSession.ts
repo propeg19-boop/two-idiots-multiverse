@@ -180,8 +180,8 @@ export function useRoomSession() {
 
         let res = await attempt(versionRef.current);
 
-        // If stale version occurred due to simultaneous update, refetch fresh snapshot and retry once for non-turn actions
-        if (res.status === 'error' && res.errorCode === 'STALE_VERSION' && res.snapshot) {
+        // If stale version occurred due to simultaneous update, refetch fresh snapshot and retry up to twice
+        for (let retry = 0; retry < 2 && res.status === 'error' && res.errorCode === 'STALE_VERSION' && res.snapshot; retry++) {
           setSnapshot(res.snapshot);
           versionRef.current = res.snapshot.publicState.version;
           res = await attempt(res.snapshot.publicState.version);

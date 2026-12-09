@@ -273,7 +273,9 @@ test('full two-player multiplayer adventure from Lobby to Universe 99 Finale (de
 
   // Gallery & Fragment 02
   await expect(hostPage.getByRole('heading', { name: 'PRECINCT 99 SKETCH GALLERY' })).toBeVisible();
+  await expect(guestPage.getByTestId('doodle-continue-btn')).toBeVisible();
   await hostPage.getByTestId('doodle-continue-btn').click();
+  await guestPage.waitForTimeout(100);
   await guestPage.getByTestId('doodle-continue-btn').click();
   console.log('[E2E] Doodleverse completed');
 
@@ -389,16 +391,13 @@ test('full two-player multiplayer adventure from Lobby to Universe 99 Finale (de
       .poll(
         async () =>
           finaleVideo.evaluate((v: HTMLVideoElement) => ({
-            readyState: v.readyState,
-            videoWidth: v.videoWidth,
-            videoHeight: v.videoHeight,
-            duration: Number.isFinite(v.duration) ? Math.round(v.duration) : 0,
+            ready: v.readyState >= 1 && v.videoWidth > 0 && Number.isFinite(v.duration) && v.duration > 0,
             src: v.currentSrc,
             err: v.error ? v.error.code : null,
           })),
         { timeout: 10_000 }
       )
-      .toMatchObject({ err: null });
+      .toMatchObject({ ready: true, err: null });
     const meta = await finaleVideo.evaluate((v: HTMLVideoElement) => ({
       readyState: v.readyState,
       videoWidth: v.videoWidth,
@@ -409,6 +408,38 @@ test('full two-player multiplayer adventure from Lobby to Universe 99 Finale (de
     console.log('[E2E] Finale Video Meta:', JSON.stringify(meta));
     expect(meta.videoWidth).toBeGreaterThan(0);
     expect(meta.duration).toBeGreaterThan(0);
+
+    // If a 2nd edit exists, switch to Edit #2 and verify it also loads & decodes cleanly
+    const editTab2 = guestPage.getByTestId('finale-video-tab-1');
+    if ((await editTab2.count()) > 0) {
+      await editTab2.click();
+      await expect
+        .poll(
+          async () =>
+            finaleVideo.evaluate((v: HTMLVideoElement) => ({
+              ready:
+                v.currentSrc.includes('1208.mp4') &&
+                v.readyState >= 1 &&
+                v.videoWidth > 0 &&
+                Number.isFinite(v.duration) &&
+                v.duration > 0,
+              src: v.currentSrc,
+              err: v.error ? v.error.code : null,
+            })),
+          { timeout: 10_000 }
+        )
+        .toMatchObject({ ready: true, err: null });
+      const meta2 = await finaleVideo.evaluate((v: HTMLVideoElement) => ({
+        readyState: v.readyState,
+        videoWidth: v.videoWidth,
+        videoHeight: v.videoHeight,
+        duration: v.duration,
+        src: v.currentSrc,
+      }));
+      console.log('[E2E] Finale Video #2 Meta:', JSON.stringify(meta2));
+      expect(meta2.videoWidth).toBeGreaterThan(0);
+      expect(meta2.duration).toBeGreaterThan(0);
+    }
   }
 
   await hostPage.screenshot({ path: 'test-results/rework-04-finale-desktop.png' });

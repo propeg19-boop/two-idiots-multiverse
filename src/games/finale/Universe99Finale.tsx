@@ -33,8 +33,28 @@ export const Universe99Finale: React.FC<Universe99FinaleProps> = ({
   const [finalPieceCollected, setFinalPieceCollected] = useState<boolean>(finale.letterUnlocked);
   const [codeInput, setCodeInput] = useState('');
   const [personalVideoPlaying, setPersonalVideoPlaying] = useState(false);
+  const [selectedVideoIdx, setSelectedVideoIdx] = useState(0);
   const [videoMissing, setVideoMissing] = useState(false);
   const unlockedCelebrateRef = useRef(finale.letterUnlocked);
+
+  const editVideos: string[] = React.useMemo(() => {
+    try {
+      const raw = import.meta.env.VITE_PERSONAL_VIDEOS_JSON;
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.filter((x): x is string => typeof x === 'string' && x.length > 0);
+        }
+      }
+    } catch {
+      // ignore parse fallback
+    }
+    const single =
+      PERSONALIZATION.finale.videoUrl ||
+      PERSONALIZATION.finale.weirdEditVideoUrl ||
+      PERSONALIZATION.finale.cuteEditVideoUrl;
+    return single ? [single] : [];
+  }, []);
 
   useEffect(() => {
     if (finale.letterUnlocked && !unlockedCelebrateRef.current) {
@@ -225,22 +245,44 @@ export const Universe99Finale: React.FC<Universe99FinaleProps> = ({
       {/* Unlocked Birthday Edit, Message, Memories & Credits */}
       {isAtFinalBeat && finale.letterUnlocked && (
         <div className="space-y-6">
-          {/* Single Dedicated Birthday Edit Screening Room */}
+          {/* Dedicated Birthday Edit Screening Room (supports 1 or 2+ uploaded edits seamlessly) */}
           <section data-testid="finale-video-section" className="arcade-panel p-6 space-y-4">
-            <div>
-              <span className="text-xs uppercase tracking-widest text-[#F687B3] font-bold">
-                CLASSIFIED SCREENING ROOM
-              </span>
-              <h2 className="font-pixel text-2xl text-[#FFD166]">
-                HER BIRTHDAY EDIT
-              </h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <span className="text-xs uppercase tracking-widest text-[#F687B3] font-bold">
+                  CLASSIFIED SCREENING ROOM
+                </span>
+                <h2 className="font-pixel text-2xl text-[#FFD166]">
+                  {editVideos.length > 1 ? 'HER BIRTHDAY EDITS' : 'HER BIRTHDAY EDIT'}
+                </h2>
+              </div>
+
+              {editVideos.length > 1 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {editVideos.map((_, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      data-testid={`finale-video-tab-${idx}`}
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setVideoMissing(false);
+                        setPersonalVideoPlaying(false);
+                        setSelectedVideoIdx(idx);
+                      }}
+                      className={`arcade-btn px-4 py-2 min-h-[40px] text-xs font-pixel ${
+                        selectedVideoIdx === idx ? 'btn-gold' : 'btn-slate'
+                      }`}
+                    >
+                      Edit #{idx + 1}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {(() => {
-              const editUrl =
-                PERSONALIZATION.finale.videoUrl ||
-                PERSONALIZATION.finale.weirdEditVideoUrl ||
-                PERSONALIZATION.finale.cuteEditVideoUrl;
+              const editUrl = editVideos[selectedVideoIdx] ?? editVideos[0] ?? '';
 
               if (editUrl && !videoMissing) {
                 return (
@@ -249,6 +291,7 @@ export const Universe99Finale: React.FC<Universe99FinaleProps> = ({
                     src={editUrl}
                     controls
                     playsInline
+                    preload="metadata"
                     onPlay={() => setPersonalVideoPlaying(true)}
                     onPause={() => setPersonalVideoPlaying(false)}
                     onEnded={() => setPersonalVideoPlaying(false)}
