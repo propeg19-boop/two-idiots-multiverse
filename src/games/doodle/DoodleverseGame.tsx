@@ -1,10 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import type { PublicRoomState, Seat } from '@shared/types';
+import {
+  DOODLE_CATEGORY_OPTIONS,
+  DOODLE_DURATION_OPTIONS,
+} from '@shared/doodle/rounds';
+import type { DoodleCategoryChoice, PublicRoomState, Seat } from '@shared/types';
 import { soundEngine } from '@/lib/audio/soundEngine';
 
 interface DoodleverseGameProps {
   publicState: PublicRoomState;
   mySeat: Seat;
+  onConfigureSetup: (categoryChoice?: DoodleCategoryChoice, durationSec?: number) => Promise<void>;
+  onStartRound: () => Promise<void>;
   onSubmitDrawing: (imageDataUrl: string | null) => Promise<void>;
   onAdvanceDeadline: () => Promise<void>;
   onAckReveal: () => Promise<void>;
@@ -27,6 +33,8 @@ const BRUSH_SIZES = [4, 8, 14, 22];
 export const DoodleverseGame: React.FC<DoodleverseGameProps> = ({
   publicState,
   mySeat,
+  onConfigureSetup,
+  onStartRound,
   onSubmitDrawing,
   onAdvanceDeadline,
   onAckReveal,
@@ -262,7 +270,9 @@ export const DoodleverseGame: React.FC<DoodleverseGameProps> = ({
             UNIVERSE 02 • NINE-NINE CRIMINAL SKETCH DEPT
           </span>
           <h1 className="font-pixel text-xl sm:text-2xl text-white">
-            DOODLEVERSE — ROUND 0{doodle.currentRound} / 03
+            {doodle.roundStatus === 'setup'
+              ? 'DOODLEVERSE — CASE BRIEFING & SETUP'
+              : `DOODLEVERSE — ROUND 0${doodle.currentRound} / 03`}
           </h1>
         </div>
 
@@ -294,6 +304,116 @@ export const DoodleverseGame: React.FC<DoodleverseGameProps> = ({
           </div>
         )}
       </div>
+
+      {/* MUTUAL CATEGORY & TIMER SETUP SCREEN */}
+      {doodle.roundStatus === 'setup' && (
+        <section className="arcade-panel p-5 sm:p-7 space-y-6">
+          <div className="text-center space-y-1.5">
+            <span className="inline-block px-3 py-0.5 rounded bg-[#FFD166] border border-[#09091A] text-[10px] font-pixel font-bold text-[#09091A]">
+              SKETCH ROOM SETUP
+            </span>
+            <h2 className="font-pixel text-2xl sm:text-3xl text-white">
+              PICK CATEGORY &amp; TIME LIMIT TOGETHER
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto">
+              Either detective can adjust the category or seconds per round. Round 1 begins once both of you lock in!
+            </p>
+          </div>
+
+          <div className="space-y-2.5">
+            <div className="text-xs font-pixel text-[#43D9C0] tracking-wider">
+              1. CHOOSE PROMPT THEME
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+              {DOODLE_CATEGORY_OPTIONS.map((cat) => {
+                const active = doodle.selectedCategoryChoice === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    data-testid={`doodle-cat-${cat.id}`}
+                    onClick={() => {
+                      soundEngine.playClick();
+                      void onConfigureSetup(cat.id, doodle.selectedDurationSec);
+                    }}
+                    className={`p-3 min-h-[56px] rounded-xl border-2 border-[#09091A] text-left transition-transform cursor-pointer ${
+                      active
+                        ? 'bg-[#43D9C0] text-[#09091A] shadow-[0_4px_0_#09091A] -translate-y-0.5'
+                        : 'bg-[#1B1A38] text-slate-100 hover:bg-[#29284F]'
+                    }`}
+                  >
+                    <div className="font-pixel text-sm font-bold">{cat.label}</div>
+                    <div className={`text-[11px] leading-snug mt-0.5 ${active ? 'text-[#09091A]/85' : 'text-slate-300'}`}>
+                      {cat.desc}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            <div className="text-xs font-pixel text-[#FFD166] tracking-wider">
+              2. SECONDS PER ROUND
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              {DOODLE_DURATION_OPTIONS.map((sec) => {
+                const active = doodle.selectedDurationSec === sec;
+                return (
+                  <button
+                    key={sec}
+                    type="button"
+                    data-testid={`doodle-time-${sec}`}
+                    onClick={() => {
+                      soundEngine.playClick();
+                      void onConfigureSetup(doodle.selectedCategoryChoice, sec);
+                    }}
+                    className={`arcade-btn py-3 min-h-[48px] font-pixel text-base ${
+                      active ? 'btn-gold' : 'btn-slate'
+                    }`}
+                  >
+                    {sec}s
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="arcade-panel-dark p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <span
+                className={`px-3 py-1 rounded-md border border-[#09091A] font-pixel ${
+                  doodle.setupReady.host ? 'bg-[#34D399] text-[#09091A]' : 'bg-[#29284F] text-slate-300'
+                }`}
+              >
+                {hostName}: {doodle.setupReady.host ? 'READY ✓' : 'PICKING...'}
+              </span>
+              <span
+                className={`px-3 py-1 rounded-md border border-[#09091A] font-pixel ${
+                  doodle.setupReady.guest ? 'bg-[#34D399] text-[#09091A]' : 'bg-[#29284F] text-slate-300'
+                }`}
+              >
+                {guestName}: {doodle.setupReady.guest ? 'READY ✓' : 'PICKING...'}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              data-testid="doodle-start-btn"
+              disabled={doodle.setupReady[mySeat]}
+              onClick={() => {
+                soundEngine.playPortalUnlock();
+                void onStartRound();
+              }}
+              className={`arcade-btn px-6 py-3 min-h-[48px] font-pixel text-lg w-full sm:w-auto ${
+                doodle.setupReady[mySeat] ? 'btn-slate' : 'btn-energy'
+              }`}
+            >
+              {doodle.setupReady[mySeat] ? 'Waiting for Partner ✓' : 'Lock In & Start Round 1 →'}
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* DRAWING PHASE */}
       {doodle.roundStatus === 'drawing' && (
@@ -344,7 +464,7 @@ export const DoodleverseGame: React.FC<DoodleverseGameProps> = ({
                       setEraser(false);
                       setColor(c);
                     }}
-                    className={`w-9 h-9 rounded-lg border-2 border-[#09091A] transition-transform ${
+                    className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-lg border-2 border-[#09091A] transition-transform touch-manipulation ${
                       active
                         ? 'ring-2 ring-[#FFD166] translate-y-[2px] shadow-[0_1px_0_#09091A]'
                         : 'shadow-[0_3px_0_#09091A] hover:-translate-y-0.5'
@@ -358,7 +478,7 @@ export const DoodleverseGame: React.FC<DoodleverseGameProps> = ({
                 aria-pressed={eraser}
                 disabled={iSubmitted}
                 onClick={() => setEraser(!eraser)}
-                className={`arcade-btn px-3 py-1.5 min-h-[38px] text-xs ${
+                className={`arcade-btn px-3.5 py-2 min-h-[44px] text-xs ${
                   eraser ? 'btn-gold' : 'btn-slate'
                 }`}
               >
@@ -375,7 +495,7 @@ export const DoodleverseGame: React.FC<DoodleverseGameProps> = ({
                   aria-pressed={brushSize === sz}
                   disabled={iSubmitted}
                   onClick={() => setBrushSize(sz)}
-                  className={`arcade-btn w-10 h-10 min-h-[40px] flex items-center justify-center ${
+                  className={`arcade-btn w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center ${
                     brushSize === sz ? 'btn-portal' : 'btn-slate'
                   }`}
                 >
@@ -390,7 +510,7 @@ export const DoodleverseGame: React.FC<DoodleverseGameProps> = ({
                 type="button"
                 disabled={iSubmitted}
                 onClick={handleUndo}
-                className="arcade-btn btn-slate px-3 py-1.5 min-h-[40px] text-xs"
+                className="arcade-btn btn-slate px-3.5 py-2 min-h-[44px] text-xs"
               >
                 Undo
               </button>

@@ -28,6 +28,8 @@ export interface PersonalizationConfig {
   doodlePrompts: {
     round1Pool: string[];
     round2Pool: string[];
+    hpPool?: string[];
+    usPool?: string[];
     round3Prompt: string;
     funnyLabels: string[];
   };
@@ -118,6 +120,20 @@ export const DEFAULT_PERSONALIZATION: PersonalizationConfig = {
       "Holt's balloon arch",
       'Jake Peralta as a detective',
       'The Pontiac Bandit',
+    ],
+    hpPool: [
+      'The Golden Snitch',
+      'The Sorting Hat',
+      'Dobby holding a sock',
+      'Platform 9¾ wall',
+      'The Mirror of Erised',
+      'Hedwig carrying birthday mail',
+    ],
+    usPool: [
+      'Draw what the two of us would look like if we were animals.',
+      'Us trying to beat UNO No Mercy without yelling',
+      'Our dream chaotic coffee shop date',
+      'Two brain cells sharing a single cup of coffee',
     ],
     round3Prompt: 'Draw what the two of us would look like if we were animals.',
     funnyLabels: [

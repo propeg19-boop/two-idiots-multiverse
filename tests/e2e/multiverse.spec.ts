@@ -162,9 +162,11 @@ test('full two-player multiplayer adventure from Lobby to Universe 99 Finale (de
   await expect(hostPage.getByTestId('portal-doodle')).toBeDisabled();
   await expect(hostPage.getByTestId('portal-uno')).toBeDisabled();
   await expect(hostPage.getByTestId('portal-finale')).toBeDisabled();
-  // Verify interactive B99 / Harry Potter landmark icons on map
-  await hostPage.getByTestId('landmark-sorting-hat').click();
-  await expect(hostPage.getByTestId('landmark-quote-box')).toContainText(/PRECINCT 99/i);
+  // Verify living B99 & Harry Potter map props in State 0 (e.g. Cheddar & Lumos/Nox Wand)
+  await hostPage.getByTestId('landmark-cheddar').first().click();
+  await expect(hostPage.getByTestId('landmark-quote-box')).toContainText(/Cheddar/i);
+  await hostPage.getByTestId('landmark-wand').first().click();
+  await expect(hostPage.getByTestId('landmark-quote-box')).toContainText(/stars/i);
   await hostPage.screenshot({ path: 'test-results/rework-02-hub-desktop.png' });
   await guestPage.screenshot({ path: 'test-results/rework-02-hub-mobile.png' });
 
@@ -222,18 +224,27 @@ test('full two-player multiplayer adventure from Lobby to Universe 99 Finale (de
   await guestPage.getByTestId('bball-continue-btn').click();
   console.log('[E2E] Basketball completed');
 
-  // Verify unskippable fullscreen Coffee Mug fragment cutscene plays Sugar Rush Ride and finishes cleanly
-  await expect(hostPage.getByTestId('fragment-cutscene-overlay')).toBeVisible({ timeout: 5_000 });
-  await expect(hostPage.locator('html')).toHaveAttribute('data-music-track', 'sugar_rush_ride');
-  await expect(hostPage.getByTestId('fragment-cutscene-overlay').getByRole('button', { name: /Skip/i })).toHaveCount(0);
-  await expect(hostPage.getByTestId('fragment-cutscene-overlay')).toBeHidden({ timeout: 12_000 });
-  await expect(guestPage.getByTestId('fragment-cutscene-overlay')).toBeHidden({ timeout: 12_000 });
+  // Coffee mug puzzle piece 1/3 joins quietly on Map (NO early fullscreen cutscene video!)
+  await expect(hostPage.getByTestId('fragment-cutscene-overlay')).toHaveCount(0);
+  await expect(hostPage.getByTestId('mug-puzzle-toast')).toContainText(/1\/3/);
+
+  // Verify State 1 map progression unlocked Golden Snitch & Dobby's Sock
+  await expect(hostPage.getByTestId('landmark-snitch').first()).toBeVisible();
+  await hostPage.getByTestId('landmark-snitch').first().click();
+  await expect(hostPage.getByTestId('landmark-quote-box')).toContainText(/150/i);
 
   // Back in Hub with 1/3 fragments and Doodleverse unlocked
   await expect(hostPage.getByTestId('portal-doodle')).toBeEnabled();
 
-  // 7. Game 2: Doodleverse (3 rounds)
+  // 7. Game 2: Doodleverse (Setup Category + Time Limit Together -> 3 rounds)
   await hostPage.getByTestId('portal-doodle').click();
+  await expect(hostPage.getByTestId('doodle-cat-b99')).toBeVisible();
+  await hostPage.getByTestId('doodle-cat-b99').click();
+  await hostPage.getByTestId('doodle-time-30').click();
+  await expect(guestPage.getByTestId('doodle-time-30')).toHaveClass(/btn-gold/);
+  await hostPage.getByTestId('doodle-start-btn').click();
+  await guestPage.getByTestId('doodle-start-btn').click();
+
   await expect(hostPage.getByTestId('doodle-prompt')).toBeVisible();
   await expect(guestPage.getByTestId('doodle-prompt')).toBeVisible();
 
@@ -332,8 +343,11 @@ test('full two-player multiplayer adventure from Lobby to Universe 99 Finale (de
   await guestPage.getByTestId('uno-continue-btn').click();
   console.log('[E2E] UNO completed, entering Universe 99');
 
-  // 9. Universe 99 Unlocked!
+  // 9. Universe 99 Unlocked! Verify State 3 Map Secrets (Heist Belt + Gina's Disco) before entering
   await expect(hostPage.getByTestId('portal-finale')).toBeEnabled();
+  await hostPage.getByTestId('landmark-heist-belt').first().click();
+  await expect(hostPage.getByTestId('landmark-quote-box')).toContainText(/AMAZING HUMAN\/GENIUS/i);
+
   await guestPage.getByTestId('portal-finale').click();
   await expect(guestPage.locator('html')).toHaveAttribute('data-music-track', 'nap_of_a_star', { timeout: 6_000 });
 
@@ -345,6 +359,14 @@ test('full two-player multiplayer adventure from Lobby to Universe 99 Finale (de
       await guestPage.waitForTimeout(100);
     }
   }
+
+  // Final piece button triggers fullscreen Coffee Mug cutscene -> reveals letter code popup!
+  await expect(guestPage.getByTestId('finale-collect-last-piece-btn')).toBeVisible({ timeout: 10_000 });
+  await guestPage.getByTestId('finale-collect-last-piece-btn').click();
+  await expect(guestPage.getByTestId('fragment-cutscene-overlay')).toBeVisible({ timeout: 5_000 });
+  await expect(guestPage.locator('html')).toHaveAttribute('data-music-track', 'sugar_rush_ride');
+  await expect(guestPage.getByTestId('fragment-cutscene-overlay')).toBeHidden({ timeout: 14_000 });
+
   await expect(guestPage.getByTestId('finale-letter-input')).toBeVisible({ timeout: 10_000 });
 
   // Wrong code rejected, correct code NINE-NINE unlocks finale
@@ -362,6 +384,12 @@ test('full two-player multiplayer adventure from Lobby to Universe 99 Finale (de
   await guestPage.getByTestId('finale-tab-cute').click();
   await hostPage.screenshot({ path: 'test-results/rework-04-finale-desktop.png' });
   await guestPage.screenshot({ path: 'test-results/rework-04-finale-mobile.png' });
+
+  // Return to Hub & verify completed level replayability without losing fragments
+  await guestPage.getByTestId('finale-replay-hub-btn').click();
+  await expect(hostPage.getByTestId('portal-basketball')).toBeEnabled();
+  await hostPage.getByTestId('portal-basketball').click();
+  await expect(hostPage.getByRole('heading', { name: 'JIMMY JAB BASKETBALL' })).toBeVisible();
 
   expect(consoleErrors).toEqual([]);
 

@@ -47,6 +47,7 @@ export function useRoomSession() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const versionRef = useRef<number>(1);
+  const actionQueueRef = useRef<Promise<unknown>>(Promise.resolve());
 
   useEffect(() => {
     if (snapshot) {
@@ -165,36 +166,42 @@ export function useRoomSession() {
   const dispatchAction = useCallback(
     async (type: GameActionType, payload: Record<string, unknown> = {}) => {
       if (!session) return null;
-      const actionId = generateUuid();
-      const attempt = async (expectedVersion: number) => {
-        return transport.sendAction(session, {
-          roomId: session.roomId,
-          actionId,
-          expectedVersion,
-          type,
-          payload,
-        });
+      const runSerialized = async () => {
+        const actionId = generateUuid();
+        const attempt = async (expectedVersion: number) => {
+          return transport.sendAction(session, {
+            roomId: session.roomId,
+            actionId,
+            expectedVersion,
+            type,
+            payload,
+          });
+        };
+
+        let res = await attempt(versionRef.current);
+
+        // If stale version occurred due to simultaneous update, refetch fresh snapshot and retry once for non-turn actions
+        if (res.status === 'error' && res.errorCode === 'STALE_VERSION' && res.snapshot) {
+          setSnapshot(res.snapshot);
+          versionRef.current = res.snapshot.publicState.version;
+          res = await attempt(res.snapshot.publicState.version);
+        }
+
+        if (res.snapshot) {
+          versionRef.current = res.snapshot.publicState.version;
+          setSnapshot(res.snapshot);
+        }
+        if (res.status === 'error') {
+          setError(res.message || res.errorCode || 'Action rejected.');
+          return res;
+        }
+        setError(null);
+        return res;
       };
 
-      let res = await attempt(versionRef.current);
-
-      // If stale version occurred due to simultaneous update, refetch fresh snapshot and retry once for non-turn actions
-      if (res.status === 'error' && res.errorCode === 'STALE_VERSION' && res.snapshot) {
-        setSnapshot(res.snapshot);
-        versionRef.current = res.snapshot.publicState.version;
-        res = await attempt(res.snapshot.publicState.version);
-      }
-
-      if (res.snapshot) {
-        versionRef.current = res.snapshot.publicState.version;
-        setSnapshot(res.snapshot);
-      }
-      if (res.status === 'error') {
-        setError(res.message || res.errorCode || 'Action rejected.');
-        return res;
-      }
-      setError(null);
-      return res;
+      const nextPromise = actionQueueRef.current.then(runSerialized, runSerialized);
+      actionQueueRef.current = nextPromise;
+      return nextPromise;
     },
     [session, transport]
   );

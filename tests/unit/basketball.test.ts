@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BALL_RADIUS,
+  COURT_FLOOR_Y,
   applyBasketballShot,
   createInitialBasketballState,
   simulateBasketballShot,
@@ -12,6 +14,17 @@ describe('Jimmy Jab Basketball Deterministic Simulation', () => {
     expect(a.scored).toBe(b.scored);
     expect(a.swish).toBe(b.swish);
     expect(a.trajectory).toEqual(b.trajectory);
+  });
+
+  it('bounces cleanly on the rooftop floor without clipping below it', () => {
+    const res = simulateBasketballShot(-0.35, 520);
+    const minPermittedBottom = COURT_FLOOR_Y;
+    for (const pt of res.trajectory) {
+      expect(pt.y + BALL_RADIUS).toBeLessThanOrEqual(minPermittedBottom + 0.5);
+    }
+    // Verify it actually rebounds upward after touching floor level
+    const floorHits = res.trajectory.filter((pt) => pt.y + BALL_RADIUS >= COURT_FLOOR_Y - 3);
+    expect(floorHits.length).toBeGreaterThanOrEqual(1);
   });
 
   it('rejects out-of-turn shots and handles 5-shot regulation + sudden death', () => {

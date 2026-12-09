@@ -10,6 +10,7 @@ import type {
 
 export const COURT_WIDTH = 960;
 export const COURT_HEIGHT = 540;
+export const COURT_FLOOR_Y = COURT_HEIGHT - 96; // 444px playable court floor plane
 export const BALL_START_X = 240;
 export const BALL_START_Y = 415;
 export const BALL_RADIUS = 16;
@@ -18,11 +19,13 @@ export const RIM_CENTER_X = 660;
 export const RIM_Y = 185;
 export const RIM_HALF_WIDTH = 34;
 export const BACKBOARD_X = 712;
+export const BACKBOARD_WIDTH = 14;
 export const BACKBOARD_TOP_Y = 95;
 export const BACKBOARD_BOTTOM_Y = 205;
 
 export const GRAVITY = 980; // px/s^2
-export const FIXED_DT = 1 / 60; // 60Hz deterministic step
+export const FIXED_DT = 1 / 60; // 60Hz deterministic frame sample
+export const SUB_STEPS = 3; // Prevent fast-ball tunneling through backboard/rim/floor
 export const MIN_POWER = 320;
 export const MAX_POWER = 1120;
 export const MAX_SIM_STEPS = 240; // 4 seconds max
@@ -55,68 +58,142 @@ export function simulateBasketballShot(
   const trajectory: TrajectoryPoint[] = [{ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 }];
   let scored = false;
   let touchedMetal = false;
+  let floorBounces = 0;
 
   const leftRimX = RIM_CENTER_X - RIM_HALF_WIDTH;
   const rightRimX = RIM_CENTER_X + RIM_HALF_WIDTH;
+  const subDt = FIXED_DT / SUB_STEPS;
 
-  for (let step = 0; step < maxSteps; step++) {
-    const prevX = x;
-    const prevY = y;
-
-    vy += GRAVITY * FIXED_DT;
-    x += vx * FIXED_DT;
-    y += vy * FIXED_DT;
-
-    // Backboard collision (front face at BACKBOARD_X)
-    if (
-      y >= BACKBOARD_TOP_Y &&
-      y <= BACKBOARD_BOTTOM_Y &&
-      prevX + BALL_RADIUS <= BACKBOARD_X &&
-      x + BALL_RADIUS > BACKBOARD_X &&
-      vx > 0
-    ) {
-      x = BACKBOARD_X - BALL_RADIUS;
-      vx = -vx * 0.68;
-      touchedMetal = true;
-    }
-
-    // Left and right rim peg circle collisions (peg radius = 5)
-    const pegRadius = 5;
-    for (const pegX of [leftRimX, rightRimX]) {
-      const dx = x - pegX;
-      const dy = y - RIM_Y;
-      const dist = Math.hypot(dx, dy);
-      const minDist = BALL_RADIUS + pegRadius;
-      if (dist > 0.0001 && dist < minDist) {
-        touchedMetal = true;
-        const nx = dx / dist;
-        const ny = dy / dist;
-        x = pegX + nx * minDist;
-        y = RIM_Y + ny * minDist;
-        const dot = vx * nx + vy * ny;
-        if (dot < 0) {
-          vx = (vx - 2 * dot * nx) * 0.65;
-          vy = (vy - 2 * dot * ny) * 0.65;
+  const resolveCircleRect = (rx: number, ry: number, rw: number, rh: number, restitution: number, metal: boolean) => {
+    const closestX = Math.max(rx, Math.min(x, rx + rw));
+    const closestY = Math.max(ry, Math.min(y, ry + rh));
+    const dx = x - closestX;
+    const dy = y - closestY;
+    const dist = Math.hypot(dx, dy);
+    if (dist < BALL_RADIUS) {
+      if (metal) touchedMetal = true;
+      let nx = 0;
+      let ny = -1;
+      if (dist > 0.0001) {
+        nx = dx / dist;
+        ny = dy / dist;
+      } else {
+        // Fallback push-out along shortest axis if center is inside rect
+        const overlapL = Math.abs(x - rx);
+        const overlapR = Math.abs(rx + rw - x);
+        const overlapT = Math.abs(y - ry);
+        const overlapB = Math.abs(ry + rh - y);
+        const minOverlap = Math.min(overlapL, overlapR, overlapT, overlapB);
+        if (minOverlap === overlapL) {
+          nx = -1;
+          ny = 0;
+        } else if (minOverlap === overlapR) {
+          nx = 1;
+          ny = 0;
+        } else if (minOverlap === overlapT) {
+          nx = 0;
+          ny = -1;
+        } else {
+          nx = 0;
+          ny = 1;
         }
       }
+      x = closestX + nx * BALL_RADIUS;
+      y = closestY + ny * BALL_RADIUS;
+      const dot = vx * nx + vy * ny;
+      if (dot < 0) {
+        vx = (vx - 2 * dot * nx) * restitution;
+        vy = (vy - 2 * dot * ny) * restitution;
+      }
     }
+  };
 
-    // Score check: downward crossing of the rim plane inside the rim opening
-    if (!scored && prevY < RIM_Y && y >= RIM_Y && vy > 0) {
-      const t = (RIM_Y - prevY) / (y - prevY);
-      const crossX = prevX + (x - prevX) * t;
-      if (Math.abs(crossX - RIM_CENTER_X) <= RIM_HALF_WIDTH - BALL_RADIUS * 0.35) {
-        scored = true;
-        // Subtle net drag for satisfying visual settle
-        vx *= 0.35;
-        vy *= 0.65;
+  for (let step = 0; step < maxSteps; step++) {
+    for (let sub = 0; sub < SUB_STEPS; sub++) {
+      const prevX = x;
+      const prevY = y;
+
+      vy += GRAVITY * subDt;
+      x += vx * subDt;
+      y += vy * subDt;
+
+      // Full Backboard AABB (prevents clipping from front, top, bottom, or rear)
+      resolveCircleRect(
+        BACKBOARD_X,
+        BACKBOARD_TOP_Y,
+        BACKBOARD_WIDTH,
+        BACKBOARD_BOTTOM_Y - BACKBOARD_TOP_Y,
+        0.68,
+        true
+      );
+
+      // Hoop Support Pole AABB (prevents ball passing through pole)
+      resolveCircleRect(
+        BACKBOARD_X + 12,
+        BACKBOARD_BOTTOM_Y - 12,
+        12,
+        COURT_FLOOR_Y - (BACKBOARD_BOTTOM_Y - 12),
+        0.58,
+        true
+      );
+
+      // Left and right rim peg circle collisions (peg radius = 5)
+      const pegRadius = 5;
+      for (const pegX of [leftRimX, rightRimX]) {
+        const dx = x - pegX;
+        const dy = y - RIM_Y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = BALL_RADIUS + pegRadius;
+        if (dist > 0.0001 && dist < minDist) {
+          touchedMetal = true;
+          const nx = dx / dist;
+          const ny = dy / dist;
+          x = pegX + nx * minDist;
+          y = RIM_Y + ny * minDist;
+          const dot = vx * nx + vy * ny;
+          if (dot < 0) {
+            vx = (vx - 2 * dot * nx) * 0.65;
+            vy = (vy - 2 * dot * ny) * 0.65;
+          }
+        }
+      }
+
+      // Score check: downward crossing of the rim plane inside the rim opening
+      if (!scored && prevY < RIM_Y && y >= RIM_Y && vy > 0) {
+        const t = (RIM_Y - prevY) / (y - prevY);
+        const crossX = prevX + (x - prevX) * t;
+        if (Math.abs(crossX - RIM_CENTER_X) <= RIM_HALF_WIDTH - BALL_RADIUS * 0.35) {
+          scored = true;
+          // Subtle net drag for satisfying visual settle
+          vx *= 0.35;
+          vy *= 0.65;
+        }
+      }
+
+      // Rooftop Court Floor Bounce
+      if (y + BALL_RADIUS >= COURT_FLOOR_Y) {
+        y = COURT_FLOOR_Y - BALL_RADIUS;
+        if (Math.abs(vy) > 45) {
+          vy = -Math.abs(vy) * 0.58;
+          vx *= 0.84;
+          floorBounces += 1;
+        } else {
+          vy = 0;
+          vx *= 0.9;
+        }
       }
     }
 
     trajectory.push({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
 
-    // Floor or out-of-bounds termination
-    if (y > COURT_HEIGHT + 40 || x > COURT_WIDTH + 60 || x < -60) {
+    // End cleanly after settling / bouncing enough times or leaving horizontal bounds
+    const speed = Math.hypot(vx, vy);
+    if (
+      x > COURT_WIDTH + 48 ||
+      x < -48 ||
+      floorBounces >= 3 ||
+      (y + BALL_RADIUS >= COURT_FLOOR_Y - 1 && speed < 35 && step > 15)
+    ) {
       break;
     }
   }

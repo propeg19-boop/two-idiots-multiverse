@@ -3,12 +3,15 @@ import type { PublicRoomState, Seat } from '@shared/types';
 import { PERSONALIZATION } from '@/config/personalization';
 import { musicManager } from '@/lib/audio/musicManager';
 import { soundEngine } from '@/lib/audio/soundEngine';
+import { CoffeeMugPuzzleSprite } from '@/components/pixel/MapSprites';
 import { PixelAvatar } from '@/components/pixel/PixelAvatars';
 
 interface Universe99FinaleProps {
   publicState: PublicRoomState;
   mySeat: Seat;
   error: string | null;
+  onPlayFinalMugVideo: (onDone: () => void) => void;
+  onReturnToHub: () => Promise<void>;
   onAdvanceBeat: () => Promise<void>;
   onUnlockLetter: (code: string) => Promise<void>;
   onHostBypassLetter: () => Promise<void>;
@@ -20,6 +23,8 @@ export const Universe99Finale: React.FC<Universe99FinaleProps> = ({
   publicState,
   mySeat,
   error,
+  onPlayFinalMugVideo,
+  onReturnToHub,
   onAdvanceBeat,
   onUnlockLetter,
   onHostBypassLetter,
@@ -27,6 +32,7 @@ export const Universe99Finale: React.FC<Universe99FinaleProps> = ({
   onCompleteCredits,
 }) => {
   const finale = publicState.finale!;
+  const [finalPieceCollected, setFinalPieceCollected] = useState<boolean>(finale.letterUnlocked);
   const [codeInput, setCodeInput] = useState('');
   const [localAudioError, setLocalAudioError] = useState(false);
   const [localPlaying, setLocalPlaying] = useState(false);
@@ -148,8 +154,39 @@ export const Universe99Finale: React.FC<Universe99FinaleProps> = ({
         </div>
       </section>
 
+      {/* Last Piece of the Puzzle Button -> triggers Magic Cup Video before Letter Code Popup */}
+      {isAtFinalBeat && !finalPieceCollected && !finale.letterUnlocked && (
+        <section
+          data-testid="finale-last-piece-card"
+          className="arcade-panel p-6 sm:p-8 max-w-xl mx-auto text-center space-y-5 border-2 border-[#FFD166] shadow-[0_6px_0_#E0B34A,0_0_32px_rgba(255,209,102,0.28)]"
+        >
+          <div className="flex justify-center">
+            <CoffeeMugPuzzleSprite fragments={3} reparoActive size={84} />
+          </div>
+          <div className="space-y-2">
+            <span className="inline-block px-3 py-0.5 rounded bg-[#F687B3] border-2 border-[#09091A] text-[10px] font-pixel font-bold tracking-widest text-[#09091A]">
+              THE FINAL COFFEE MUG PIECE
+            </span>
+            <h2 className="font-pixel text-2xl sm:text-3xl text-[#FFD166] leading-snug">
+              Because the final piece of my puzzle called life... it&apos;s always you.
+            </h2>
+          </div>
+          <button
+            type="button"
+            data-testid="finale-collect-last-piece-btn"
+            onClick={() => {
+              soundEngine.playPortalUnlock();
+              onPlayFinalMugVideo(() => setFinalPieceCollected(true));
+            }}
+            className="arcade-btn btn-gold px-7 py-3.5 min-h-[50px] font-pixel text-lg w-full sm:w-auto"
+          >
+            Click to collect last piece ☕✨
+          </button>
+        </section>
+      )}
+
       {/* Storybook Paper Physical Letter Secret Gate */}
-      {isAtFinalBeat && !finale.letterUnlocked && (
+      {isAtFinalBeat && finalPieceCollected && !finale.letterUnlocked && (
         <section className="arcade-panel-paper p-6 sm:p-8 max-w-xl mx-auto space-y-5">
           <div className="text-center space-y-2 border-b-2 border-dashed border-[#4A3525]/30 pb-4">
             <span className="inline-block px-3 py-0.5 rounded bg-[#D64550] border-2 border-[#4A3525] text-[11px] uppercase tracking-[0.2em] text-white font-bold">
@@ -416,6 +453,19 @@ export const Universe99Finale: React.FC<Universe99FinaleProps> = ({
                 CASE CLOSED • HAPPY BIRTHDAY!
               </p>
             )}
+            <div className="pt-3 border-t border-slate-700/60">
+              <button
+                type="button"
+                data-testid="finale-replay-hub-btn"
+                onClick={() => {
+                  soundEngine.playPortalUnlock();
+                  void onReturnToHub();
+                }}
+                className="arcade-btn btn-energy px-6 py-2.5 min-h-[44px] font-pixel text-base"
+              >
+                Return to Living Map &amp; Replay Any Level ↻
+              </button>
+            </div>
           </section>
         </div>
       )}

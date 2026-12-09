@@ -73,6 +73,7 @@ export interface BasketballPublicState {
 // GAME 2: DOODLEVERSE
 // ==========================================
 export type DoodleRoundNumber = 1 | 2 | 3;
+export type DoodleCategoryChoice = 'mix' | 'everyday' | 'b99' | 'hp' | 'us';
 
 export interface DoodlePrompt {
   round: DoodleRoundNumber;
@@ -93,7 +94,10 @@ export interface DoodleRevealItem {
 export interface DoodlePublicState {
   stage: GameStage;
   currentRound: DoodleRoundNumber;
-  roundStatus: 'drawing' | 'reveal' | 'gallery';
+  roundStatus: 'setup' | 'drawing' | 'reveal' | 'gallery';
+  selectedCategoryChoice: DoodleCategoryChoice;
+  selectedDurationSec: number;
+  setupReady: { host: boolean; guest: boolean };
   currentPrompt: DoodlePrompt;
   roundStartedAt: number;
   roundDeadlineAt: number;
@@ -294,6 +298,8 @@ export type GameActionType =
   | 'BASKETBALL_SHOOT'
   | 'BASKETBALL_ACK_RESULT'
   // Doodleverse
+  | 'DOODLE_CONFIGURE'
+  | 'DOODLE_START'
   | 'DOODLE_SUBMIT'
   | 'DOODLE_ADVANCE_DEADLINE'
   | 'DOODLE_ACK_REVEAL'
@@ -321,7 +327,8 @@ export type GameActionType =
   | 'FINALE_UNLOCK_LETTER'
   | 'FINALE_HOST_BYPASS_LETTER'
   | 'FINALE_TOGGLE_SONG'
-  | 'FINALE_COMPLETE_CREDITS';
+  | 'FINALE_COMPLETE_CREDITS'
+  | 'RETURN_TO_HUB';
 
 export interface ActionEnvelope<P = Record<string, unknown>> {
   roomId: string;

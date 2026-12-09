@@ -44,6 +44,8 @@ export const App: React.FC = () => {
 
   const [reducedMotion, setReducedMotion] = useState(false);
   const [cutsceneFragment, setCutsceneFragment] = useState<number | null>(null);
+  const [justCollectedFragment, setJustCollectedFragment] = useState<number | null>(null);
+  const cutsceneDoneCbRef = useRef<(() => void) | null>(null);
   const prevRoomIdRef = useRef<string | null>(null);
   const prevFragmentsRef = useRef<number | null>(null);
   const unoSceneRef = useRef<MusicSceneId>('uno_open');
@@ -178,12 +180,13 @@ export const App: React.FC = () => {
     }
   }, [cutsceneFragment, pub]);
 
-  // Trigger unskippable full-screen Coffee Mug cutscene whenever fragments increase cleanly
+  // Show map Coffee Mug Puzzle toast when returning from completed universes (video cutscene is reserved strictly for Universe 99 finale)
   useEffect(() => {
     if (!pub) {
       prevRoomIdRef.current = null;
       prevFragmentsRef.current = null;
       setCutsceneFragment(null);
+      setJustCollectedFragment(null);
       return;
     }
 
@@ -200,12 +203,8 @@ export const App: React.FC = () => {
       pub.fragments >= 1 &&
       pub.fragments <= 3
     ) {
-      const storageKey = `multiverse_cutscene_${pub.roomId}_f${pub.fragments}`;
-      const alreadySeen = window.sessionStorage.getItem(storageKey) === '1';
-      if (!alreadySeen) {
-        window.sessionStorage.setItem(storageKey, '1');
-        setCutsceneFragment(pub.fragments);
-      }
+      setJustCollectedFragment(pub.fragments);
+      soundEngine.playSpecialCard();
     }
     prevFragmentsRef.current = pub.fragments;
   }, [pub]);
@@ -232,7 +231,12 @@ export const App: React.FC = () => {
         {cutsceneFragment !== null && (
           <FragmentCutsceneOverlay
             fragmentNumber={cutsceneFragment}
-            onComplete={() => setCutsceneFragment(null)}
+            onComplete={() => {
+              setCutsceneFragment(null);
+              const cb = cutsceneDoneCbRef.current;
+              cutsceneDoneCbRef.current = null;
+              cb?.();
+            }}
           />
         )}
 
@@ -295,7 +299,12 @@ export const App: React.FC = () => {
               {pub.phase === 'hub' && (
                 <MultiverseHub
                   publicState={pub}
-                  onEnterGame={(gameId) => void dispatchAction('ENTER_GAME', { gameId })}
+                  justCollectedFragment={justCollectedFragment}
+                  onDismissFragmentBanner={() => setJustCollectedFragment(null)}
+                  onEnterGame={(gameId, replay) => {
+                    setJustCollectedFragment(null);
+                    void dispatchAction('ENTER_GAME', { gameId, replay: Boolean(replay) });
+                  }}
                   onEnterDoodleBonus={() => void dispatchAction('DOODLE_BONUS_ENTER')}
                 />
               )}
@@ -317,6 +326,12 @@ export const App: React.FC = () => {
                 <DoodleverseGame
                   publicState={pub}
                   mySeat={mySeat}
+                  onConfigureSetup={async (categoryChoice, durationSec) => {
+                    await dispatchAction('DOODLE_CONFIGURE', { categoryChoice, durationSec });
+                  }}
+                  onStartRound={async () => {
+                    await dispatchAction('DOODLE_START');
+                  }}
                   onSubmitDrawing={async (imageDataUrl) => {
                     await dispatchAction('DOODLE_SUBMIT', { imageDataUrl });
                   }}
@@ -402,6 +417,13 @@ export const App: React.FC = () => {
                   publicState={pub}
                   mySeat={mySeat}
                   error={error}
+                  onPlayFinalMugVideo={(onDone) => {
+                    cutsceneDoneCbRef.current = onDone;
+                    setCutsceneFragment(3);
+                  }}
+                  onReturnToHub={async () => {
+                    await dispatchAction('RETURN_TO_HUB');
+                  }}
                   onAdvanceBeat={async () => {
                     await dispatchAction('FINALE_ADVANCE_BEAT');
                   }}

@@ -71,10 +71,28 @@ export const UnoNoMercyGame: React.FC<UnoNoMercyGameProps> = ({
   const lastEventIdRef = useRef<string | null>(uno.lastSurpriseEvent?.id ?? null);
   const resultJinglePlayedRef = useRef(false);
   const [busy, setBusy] = useState(false);
+  const [optimisticPlay, setOptimisticPlay] = useState<{
+    hiddenCardId: string;
+    topCard: UnoCard;
+    activeColor?: UnoColor;
+  } | null>(null);
+  const [optimisticDrawing, setOptimisticDrawing] = useState(false);
 
-  const isMyTurn = uno.stage === 'playing' && uno.currentTurn === mySeat;
+  // Clear optimistic UI states as soon as authoritative state version advances
+  useEffect(() => {
+    setOptimisticPlay(null);
+    setOptimisticDrawing(false);
+  }, [publicState.version]);
+
+  const displayedHand = optimisticPlay
+    ? myUno.hand.filter((c) => c.id !== optimisticPlay.hiddenCardId)
+    : myUno.hand;
+  const displayedTopDiscard = optimisticPlay?.topCard ?? uno.topDiscard;
+  const displayedActiveColor = optimisticPlay?.activeColor ?? uno.activeColor;
+
+  const isMyTurn = uno.stage === 'playing' && uno.currentTurn === mySeat && !optimisticPlay && !optimisticDrawing;
   const playableSet = new Set(myUno.playableCardIds);
-  const myCardCount = myUno.hand.length;
+  const myCardCount = displayedHand.length;
   const oppCardCount = uno.handCounts[oppSeat];
 
   // Check if player has regular (non-VIP) playable cards so Draw stays disabled appropriately
@@ -161,6 +179,11 @@ export const UnoNoMercyGame: React.FC<UnoNoMercyGameProps> = ({
     }
 
     setBusy(true);
+    setOptimisticPlay({
+      hiddenCardId: card.id,
+      topCard: card,
+      activeColor: card.color === 'wild' ? undefined : card.color,
+    });
     try {
       if (
         card.value === 'wild_color_roulette' ||
@@ -174,6 +197,7 @@ export const UnoNoMercyGame: React.FC<UnoNoMercyGameProps> = ({
       await onPlayCard(card.id);
     } finally {
       setBusy(false);
+      setOptimisticPlay(null);
     }
   };
 
@@ -183,9 +207,14 @@ export const UnoNoMercyGame: React.FC<UnoNoMercyGameProps> = ({
     try {
       soundEngine.playSpecialCard();
       if (pendingWildCard) {
-        const cardId = pendingWildCard.id;
+        const chosen = pendingWildCard;
         setPendingWildCard(null);
-        await onPlayCard(cardId, color);
+        setOptimisticPlay({
+          hiddenCardId: chosen.id,
+          topCard: chosen,
+          activeColor: color,
+        });
+        await onPlayCard(chosen.id, color);
       } else if (uno.pendingColorChoiceBy === mySeat) {
         await onChooseColor(color);
       } else if (uno.pendingRouletteBy === mySeat) {
@@ -193,25 +222,37 @@ export const UnoNoMercyGame: React.FC<UnoNoMercyGameProps> = ({
       }
     } finally {
       setBusy(false);
+      setOptimisticPlay(null);
     }
   };
 
   const handlePickDiscardAllTop = async (topCardId?: string) => {
     if (busy || !pendingDiscardAll) return;
-    const baseId = pendingDiscardAll.card.id;
+    const baseCard = pendingDiscardAll.card;
+    const topChosen =
+      topCardId
+        ? pendingDiscardAll.matchingCards.find((c) => c.id === topCardId) ?? baseCard
+        : baseCard;
     setPendingDiscardAll(null);
     setBusy(true);
+    setOptimisticPlay({
+      hiddenCardId: baseCard.id,
+      topCard: topChosen,
+      activeColor: baseCard.color === 'wild' ? undefined : baseCard.color,
+    });
     try {
       soundEngine.playSpecialCard();
-      await onPlayCard(baseId, undefined, topCardId);
+      await onPlayCard(baseCard.id, undefined, topCardId);
     } finally {
       setBusy(false);
+      setOptimisticPlay(null);
     }
   };
 
   const handleDraw = async () => {
     if (!canClickDraw) return;
     setBusy(true);
+    setOptimisticDrawing(true);
     try {
       if (uno.pendingDrawCount > 0) {
         soundEngine.playPenalty();
@@ -221,6 +262,7 @@ export const UnoNoMercyGame: React.FC<UnoNoMercyGameProps> = ({
       await onDrawCard();
     } finally {
       setBusy(false);
+      setOptimisticDrawing(false);
     }
   };
 
@@ -240,7 +282,7 @@ export const UnoNoMercyGame: React.FC<UnoNoMercyGameProps> = ({
     uno.unoVulnerableSeat === oppSeat &&
     !uno.unoCalled[oppSeat];
 
-  const activeColorStyle = THEME_TOKENS.unoCardColors[uno.activeColor];
+  const activeColorStyle = THEME_TOKENS.unoCardColors[displayedActiveColor];
   const myAck = uno.ackedResult[mySeat];
 
   const oppMood =
@@ -391,11 +433,11 @@ export const UnoNoMercyGame: React.FC<UnoNoMercyGameProps> = ({
           </div>
 
           <div className="flex flex-col items-center gap-2">
-            <div className="relative">
-              <UnoCardSprite card={uno.topDiscard} size="lg" />
+            <div className="relative transition-transform duration-150">
+              <UnoCardSprite card={displayedTopDiscard} size="lg" />
             </div>
             <span className="text-[11px] text-slate-300 font-medium">
-              Discard ({uno.discardPileCount})
+              Discard ({uno.discardPileCount + (optimisticPlay ? 1 : 0)})
             </span>
           </div>
         </div>
@@ -485,11 +527,11 @@ export const UnoNoMercyGame: React.FC<UnoNoMercyGameProps> = ({
 
           <div
             data-testid="uno-my-hand"
-            className={`uno-hand-scroll flex items-end overflow-x-auto pt-4 pb-3 px-2 ${
-              myCardCount > 7 ? '-space-x-3 sm:-space-x-2' : 'gap-2.5'
+            className={`uno-hand-scroll touch-pan-x flex items-end overflow-x-auto pt-4 pb-3 px-2 ${
+              myCardCount > 7 ? '-space-x-2.5 sm:-space-x-1.5' : 'gap-2.5'
             }`}
           >
-            {myUno.hand.map((card) => {
+            {displayedHand.map((card) => {
               const playable = isMyTurn && playableSet.has(card.id);
               const mustPlay = isMyTurn && uno.mustPlayDrawnCardId === card.id;
               return (

@@ -6,6 +6,8 @@ import type { DoodleInternalState } from './doodle/rounds.ts';
 import {
   applyDoodleAckReveal,
   applyDoodleAdvanceDeadline,
+  applyDoodleConfigure,
+  applyDoodleStart,
   applyDoodleSubmit,
   createInitialDoodleState,
 } from './doodle/rounds.ts';
@@ -394,11 +396,13 @@ export function dispatchRoomAction(
 
       const r = nextPrng(priv.seed);
       const nextSeed = r.nextSeed;
+      const forceReplay = action.payload.replay === true || pub.finale?.creditsCompleted === true;
 
       if (gameId === 'basketball') {
         const starter: Seat = r.value < 0.5 ? 'host' : 'guest';
-        const bball: BasketballPublicState = pub.basketball && pub.completedGames.includes('basketball')
-          ? pub.basketball
+        const reuseCompleted = !forceReplay && pub.basketball && pub.completedGames.includes('basketball') && pub.fragments < 3;
+        const bball: BasketballPublicState = reuseCompleted
+          ? pub.basketball!
           : createInitialBasketballState(starter);
         return {
           ok: true,
@@ -417,10 +421,10 @@ export function dispatchRoomAction(
       }
 
       if (gameId === 'doodle') {
-        const doodleInternal =
-          priv.doodle && pub.completedGames.includes('doodle')
-            ? priv.doodle
-            : createInitialDoodleState(nextSeed, now, config);
+        const reuseCompleted = !forceReplay && priv.doodle && pub.completedGames.includes('doodle') && pub.fragments < 3;
+        const doodleInternal = reuseCompleted
+          ? priv.doodle!
+          : createInitialDoodleState(nextSeed, now, config);
         return {
           ok: true,
           state: bumpVersion(
@@ -429,7 +433,7 @@ export function dispatchRoomAction(
               ...pub,
               phase: 'doodle',
               doodle: doodleInternal.publicState,
-              lastNotification: 'Criminal Sketch Department open. Draw privately!',
+              lastNotification: 'Criminal Sketch Department open. Pick category & time together!',
             },
             { ...priv, seed: nextSeed, doodle: doodleInternal },
             now
@@ -439,12 +443,12 @@ export function dispatchRoomAction(
 
       if (gameId === 'uno') {
         const starter: Seat = r.value < 0.5 ? 'host' : 'guest';
-        const unoInternal =
-          priv.uno && pub.completedGames.includes('uno')
-            ? priv.uno
-            : createInitialUnoState(nextSeed, starter, {
-                disableSurprises: options.disableUnoSurprises,
-              });
+        const reuseCompleted = !forceReplay && priv.uno && pub.completedGames.includes('uno') && pub.fragments < 3;
+        const unoInternal = reuseCompleted
+          ? priv.uno!
+          : createInitialUnoState(nextSeed, starter, {
+              disableSurprises: options.disableUnoSurprises,
+            });
         return {
           ok: true,
           state: bumpVersion(
@@ -639,6 +643,55 @@ export function dispatchRoomAction(
     // ==========================================================
     // GAME 2: DOODLEVERSE
     // ==========================================================
+    case 'DOODLE_CONFIGURE': {
+      if (pub.phase !== 'doodle' || !priv.doodle) {
+        return { ok: false, errorCode: 'INVALID_PHASE', message: 'Not in Doodleverse.' };
+      }
+      const res = applyDoodleConfigure(priv.doodle, {
+        categoryChoice: action.payload.categoryChoice as never,
+        durationSec:
+          typeof action.payload.durationSec === 'number' ? action.payload.durationSec : undefined,
+      });
+      if (!res.ok) return res;
+      return {
+        ok: true,
+        state: bumpVersion(
+          room,
+          {
+            ...pub,
+            doodle: res.state.publicState,
+            lastNotification: `${pub.players[seat]?.displayName ?? seat} updated Sketch Room settings.`,
+          },
+          { ...priv, doodle: res.state },
+          now
+        ),
+      };
+    }
+
+    case 'DOODLE_START': {
+      if (pub.phase !== 'doodle' || !priv.doodle) {
+        return { ok: false, errorCode: 'INVALID_PHASE', message: 'Not in Doodleverse.' };
+      }
+      const res = applyDoodleStart(priv.doodle, seat, now, config);
+      if (!res.ok) return res;
+      return {
+        ok: true,
+        state: bumpVersion(
+          room,
+          {
+            ...pub,
+            doodle: res.state.publicState,
+            lastNotification:
+              res.state.publicState.roundStatus === 'drawing'
+                ? 'Sketch timers started! Draw privately!'
+                : `${pub.players[seat]?.displayName ?? seat} is ready to sketch.`,
+          },
+          { ...priv, doodle: res.state },
+          now
+        ),
+      };
+    }
+
     case 'DOODLE_SUBMIT': {
       if (pub.phase !== 'doodle' || !priv.doodle) {
         return { ok: false, errorCode: 'INVALID_PHASE', message: 'Not in Doodleverse.' };
@@ -1219,6 +1272,25 @@ export function dispatchRoomAction(
               stage: 'completed',
               creditsCompleted: true,
             },
+          },
+          priv,
+          now
+        ),
+      };
+    }
+
+    case 'RETURN_TO_HUB': {
+      if (pub.phase !== 'finale' && pub.phase !== 'basketball' && pub.phase !== 'doodle' && pub.phase !== 'uno') {
+        return { ok: false, errorCode: 'INVALID_PHASE', message: 'Already in the Multiverse Hub.' };
+      }
+      return {
+        ok: true,
+        state: bumpVersion(
+          room,
+          {
+            ...pub,
+            phase: 'hub',
+            lastNotification: 'Returned to the Living Multiverse Map. Every completed level is replayable!',
           },
           priv,
           now

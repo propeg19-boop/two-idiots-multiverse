@@ -20,5 +20,8 @@ export default defineConfig({
     url: 'http://127.0.0.1:4176',
     reuseExistingServer: false,
     timeout: 30_000,
+    env: {
+      VITE_MULTIPLAYER_MODE: 'local-server',
+    },
   },
 });

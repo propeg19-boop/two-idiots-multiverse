@@ -123,6 +123,77 @@ describe('Authoritative Room Engine & Security Boundaries', () => {
     expect(room.publicState.fragments).toBe(1);
     expect(isGameUnlocked(room.publicState, 'doodle')).toBe(true);
 
+    // Enter Doodleverse -> verify setup phase allows configuring category & custom timer before starting Round 1
+    const enterD = dispatchRoomAction(room, 'host', {
+      roomId: 'room-1',
+      actionId: 'a8',
+      expectedVersion: room.publicState.version,
+      type: 'ENTER_GAME',
+      payload: { gameId: 'doodle' },
+    });
+    if (!enterD.ok) throw new Error(enterD.message);
+    room = enterD.state;
+    expect(room.publicState.doodle?.roundStatus).toBe('setup');
+
+    const cfg = dispatchRoomAction(room, 'guest', {
+      roomId: 'room-1',
+      actionId: 'a9',
+      expectedVersion: room.publicState.version,
+      type: 'DOODLE_CONFIGURE',
+      payload: { categoryChoice: 'hp', durationSec: 30 },
+    });
+    if (!cfg.ok) throw new Error(cfg.message);
+    room = cfg.state;
+    expect(room.publicState.doodle?.selectedCategoryChoice).toBe('hp');
+    expect(room.publicState.doodle?.selectedDurationSec).toBe(30);
+
+    const s1 = dispatchRoomAction(room, 'host', {
+      roomId: 'room-1',
+      actionId: 'a10',
+      expectedVersion: room.publicState.version,
+      type: 'DOODLE_START',
+      payload: {},
+    });
+    if (!s1.ok) throw new Error(s1.message);
+    room = s1.state;
+    expect(room.publicState.doodle?.roundStatus).toBe('setup');
+
+    const s2 = dispatchRoomAction(room, 'guest', {
+      roomId: 'room-1',
+      actionId: 'a11',
+      expectedVersion: room.publicState.version,
+      type: 'DOODLE_START',
+      payload: {},
+    });
+    if (!s2.ok) throw new Error(s2.message);
+    room = s2.state;
+    expect(room.publicState.doodle?.roundStatus).toBe('drawing');
+    expect(room.publicState.doodle?.currentPrompt.durationSec).toBe(30);
+
+    // Verify clean replay of completed Basketball keeps fragments = 1 & resets scores cleanly
+    const backHub = dispatchRoomAction(room, 'host', {
+      roomId: 'room-1',
+      actionId: 'a12',
+      expectedVersion: room.publicState.version,
+      type: 'RETURN_TO_HUB',
+      payload: {},
+    });
+    if (!backHub.ok) throw new Error(backHub.message);
+    room = backHub.state;
+
+    const replayB = dispatchRoomAction(room, 'host', {
+      roomId: 'room-1',
+      actionId: 'a13',
+      expectedVersion: room.publicState.version,
+      type: 'ENTER_GAME',
+      payload: { gameId: 'basketball', replay: true },
+    });
+    if (!replayB.ok) throw new Error(replayB.message);
+    room = replayB.state;
+    expect(room.publicState.phase).toBe('basketball');
+    expect(room.publicState.fragments).toBe(1);
+    expect(room.publicState.basketball?.scores.host).toBe(0);
+
     // Snapshot sanitization checks
     const hostSnap = sanitizeRoomSnapshot(room, 'host');
     expect(JSON.stringify(hostSnap)).not.toContain('finaleSecretCode');

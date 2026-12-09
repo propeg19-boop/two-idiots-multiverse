@@ -4,6 +4,7 @@ import type { JoinOrCreateResult, MultiplayerTransport, StoredSession } from './
 
 export class SupabaseTransport implements MultiplayerTransport {
   readonly mode = 'supabase' as const;
+  private cachedUserId: string | null = null;
 
   private requireClient() {
     const client = getSupabaseClient();
@@ -12,16 +13,19 @@ export class SupabaseTransport implements MultiplayerTransport {
   }
 
   async ensureUserId(): Promise<string> {
+    if (this.cachedUserId) return this.cachedUserId;
     const supabase = this.requireClient();
     const { data: sessionData } = await supabase.auth.getSession();
     if (sessionData.session?.user) {
-      return sessionData.session.user.id;
+      this.cachedUserId = sessionData.session.user.id;
+      return this.cachedUserId;
     }
     const { data, error } = await supabase.auth.signInAnonymously();
     if (error || !data.user) {
       throw new Error(error?.message || 'Anonymous authentication failed.');
     }
-    return data.user.id;
+    this.cachedUserId = data.user.id;
+    return this.cachedUserId;
   }
 
   private async invokeFunction<T>(payload: Record<string, unknown>): Promise<T> {

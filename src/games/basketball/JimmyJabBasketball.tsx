@@ -2,10 +2,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BACKBOARD_BOTTOM_Y,
   BACKBOARD_TOP_Y,
+  BACKBOARD_WIDTH,
   BACKBOARD_X,
   BALL_RADIUS,
   BALL_START_X,
   BALL_START_Y,
+  COURT_FLOOR_Y,
   COURT_HEIGHT,
   COURT_WIDTH,
   MAX_POWER,
@@ -15,6 +17,7 @@ import {
   RIM_Y,
   clampShotInput,
   previewTrajectory,
+  simulateBasketballShot,
 } from '@shared/basketball/simulation';
 import type { BasketballShot, PublicRoomState, Seat } from '@shared/types';
 import { PERSONALIZATION } from '@/config/personalization';
@@ -53,6 +56,7 @@ export const JimmyJabBasketball: React.FC<JimmyJabBasketballProps> = ({
     frameIdx: number;
   } | null>(null);
   const lastSeenShotIdRef = useRef<string | null>(bball.lastShot?.id ?? null);
+  const optimisticShotRef = useRef<{ shooter: Seat; angleRad: number; power: number } | null>(null);
   const resultJinglePlayedRef = useRef(false);
 
   const isMyTurn = bball.stage === 'playing' && bball.currentTurn === mySeat && !animatingShot;
@@ -79,6 +83,19 @@ export const JimmyJabBasketball: React.FC<JimmyJabBasketballProps> = ({
     if (!shot) return;
     if (shot.id === lastSeenShotIdRef.current) return;
     lastSeenShotIdRef.current = shot.id;
+
+    // If we already began animating this exact optimistic shot locally on release, seamlessly adopt server shot ID without restarting
+    const pending = optimisticShotRef.current;
+    if (
+      pending &&
+      pending.shooter === shot.shooter &&
+      Math.abs(pending.angleRad - shot.angleRad) < 0.01 &&
+      Math.abs(pending.power - shot.power) < 1.5
+    ) {
+      optimisticShotRef.current = null;
+      return;
+    }
+    optimisticShotRef.current = null;
     setAnimatingShot({ shot, frameIdx: 0 });
   }, [bball.lastShot]);
 
@@ -110,25 +127,57 @@ export const JimmyJabBasketball: React.FC<JimmyJabBasketballProps> = ({
     const dx = d.startX - d.curX;
     const dy = d.startY - d.curY;
     const dist = Math.hypot(dx, dy);
-    if (dist < 12) return null;
-    const power = MIN_POWER + Math.min(1, dist / 210) * (MAX_POWER - MIN_POWER);
+    if (dist < 8) return null;
+    // Shorter 150px full-power pull makes mobile thumb aiming comfortable on narrow screens
+    const power = MIN_POWER + Math.min(1, dist / 150) * (MAX_POWER - MIN_POWER);
     const rawAngle = Math.atan2(dy, dx);
     return clampShotInput(rawAngle, power);
   }, []);
 
+  const fireImmediateShot = useCallback(
+    async (angleRad: number, power: number) => {
+      if (!isMyTurn || submitting) return;
+      const aim = clampShotInput(angleRad, power);
+      const localSim = simulateBasketballShot(aim.angleRad, aim.power);
+      soundEngine.playCardThrow();
+      optimisticShotRef.current = {
+        shooter: mySeat,
+        angleRad: localSim.angleRad,
+        power: localSim.power,
+      };
+      setAnimatingShot({
+        shot: {
+          id: `local-${Date.now()}`,
+          shooter: mySeat,
+          angleRad: localSim.angleRad,
+          power: localSim.power,
+          scored: localSim.scored,
+          swish: localSim.swish,
+          trajectory: localSim.trajectory,
+          reaction: localSim.swish ? 'TOIT!' : localSim.scored ? 'NOICE!' : 'IN FLIGHT...',
+          timestamp: Date.now(),
+        },
+        frameIdx: 0,
+      });
+
+      setSubmitting(true);
+      try {
+        await onShoot(aim.angleRad, aim.power);
+      } catch {
+        optimisticShotRef.current = null;
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [isMyTurn, mySeat, onShoot, submitting]
+  );
+
   const handleKeyboardShoot = useCallback(async () => {
-    if (!isMyTurn || submitting) return;
-    const aim = clampShotInput(
+    await fireImmediateShot(
       (kbAngleDeg * Math.PI) / 180,
       MIN_POWER + (kbPowerPct / 100) * (MAX_POWER - MIN_POWER)
     );
-    setSubmitting(true);
-    try {
-      await onShoot(aim.angleRad, aim.power);
-    } finally {
-      setSubmitting(false);
-    }
-  }, [isMyTurn, kbAngleDeg, kbPowerPct, onShoot, submitting]);
+  }, [fireImmediateShot, kbAngleDeg, kbPowerPct]);
 
   // Desktop Space shortcut to shoot
   useEffect(() => {
@@ -214,12 +263,17 @@ export const JimmyJabBasketball: React.FC<JimmyJabBasketballProps> = ({
 
     // 4. Hoop Pole & Backboard
     ctx.fillStyle = '#475569';
-    ctx.fillRect(BACKBOARD_X + 12, BACKBOARD_BOTTOM_Y - 12, 12, COURT_HEIGHT - 115 - (BACKBOARD_BOTTOM_Y - 12));
+    ctx.fillRect(
+      BACKBOARD_X + 12,
+      BACKBOARD_BOTTOM_Y - 12,
+      12,
+      COURT_FLOOR_Y - (BACKBOARD_BOTTOM_Y - 12)
+    );
     ctx.fillStyle = '#F8FAFC';
-    ctx.fillRect(BACKBOARD_X, BACKBOARD_TOP_Y, 14, BACKBOARD_BOTTOM_Y - BACKBOARD_TOP_Y);
+    ctx.fillRect(BACKBOARD_X, BACKBOARD_TOP_Y, BACKBOARD_WIDTH, BACKBOARD_BOTTOM_Y - BACKBOARD_TOP_Y);
     ctx.strokeStyle = '#09091A';
     ctx.lineWidth = 3;
-    ctx.strokeRect(BACKBOARD_X, BACKBOARD_TOP_Y, 14, BACKBOARD_BOTTOM_Y - BACKBOARD_TOP_Y);
+    ctx.strokeRect(BACKBOARD_X, BACKBOARD_TOP_Y, BACKBOARD_WIDTH, BACKBOARD_BOTTOM_Y - BACKBOARD_TOP_Y);
 
     const leftRim = RIM_CENTER_X - RIM_HALF_WIDTH;
     const rightRim = RIM_CENTER_X + RIM_HALF_WIDTH;
@@ -264,8 +318,10 @@ export const JimmyJabBasketball: React.FC<JimmyJabBasketballProps> = ({
       : { x: BALL_START_X, y: BALL_START_Y };
 
     ctx.fillStyle = '#09091AAA';
+    const heightAboveFloor = Math.max(0, COURT_FLOOR_Y - BALL_RADIUS - ballPos.y);
+    const shadowScale = Math.max(0.45, 1 - heightAboveFloor / 360);
     ctx.beginPath();
-    ctx.ellipse(ballPos.x, COURT_HEIGHT - 102, 16, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(ballPos.x, COURT_FLOOR_Y + 2, 16 * shadowScale, 5 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = '#EA580C';
@@ -284,13 +340,30 @@ export const JimmyJabBasketball: React.FC<JimmyJabBasketballProps> = ({
 
     if (dragState?.active && isMyTurn) {
       ctx.strokeStyle = '#43D9C0';
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 3;
       ctx.setLineDash([5, 4]);
       ctx.beginPath();
       ctx.moveTo(dragState.startX, dragState.startY);
       ctx.lineTo(dragState.curX, dragState.curY);
       ctx.stroke();
       ctx.setLineDash([]);
+
+      // Draw mobile-friendly power pill above drag start so finger never hides power meter
+      const aimNow = computeAimFromDrag(dragState);
+      if (aimNow) {
+        const pct = Math.round(((aimNow.power - MIN_POWER) / (MAX_POWER - MIN_POWER)) * 100);
+        const deg = Math.round((aimNow.angleRad * 180) / Math.PI);
+        ctx.fillStyle = '#101022EE';
+        ctx.strokeStyle = '#FFD166';
+        ctx.lineWidth = 2;
+        const bx = Math.min(COURT_WIDTH - 135, Math.max(12, dragState.startX - 60));
+        const by = Math.max(16, dragState.startY - 62);
+        ctx.fillRect(bx, by, 120, 26);
+        ctx.strokeRect(bx, by, 120, 26);
+        ctx.fillStyle = '#FFD166';
+        ctx.font = 'bold 13px monospace';
+        ctx.fillText(`${pct}% • ${deg}°`, bx + 12, by + 17);
+      }
     }
   }, [animatingShot, computeAimFromDrag, dragState, isMyTurn, kbAngleDeg, kbPowerPct]);
 
@@ -322,12 +395,7 @@ export const JimmyJabBasketball: React.FC<JimmyJabBasketballProps> = ({
     const aim = computeAimFromDrag(dragState);
     setDragState(null);
     if (!aim || !isMyTurn || submitting) return;
-    setSubmitting(true);
-    try {
-      await onShoot(aim.angleRad, aim.power);
-    } finally {
-      setSubmitting(false);
-    }
+    await fireImmediateShot(aim.angleRad, aim.power);
   };
 
   const hostName = publicState.players.host?.displayName ?? 'Leo';
