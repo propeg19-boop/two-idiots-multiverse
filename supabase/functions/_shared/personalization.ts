@@ -197,15 +197,15 @@ export const DEFAULT_PERSONALIZATION: PersonalizationConfig = {
     defaultLocalLetterCode: 'NINE-NINE',
     letterPromptTitle: 'OPEN THE PHYSICAL LETTER',
     letterPromptBody:
-      'Break the wax seal on your handwritten letter and enter the secret case code inside to unlock both birthday edits, the song I wrote for you, and keepsakes.',
+      'Break the wax seal on your handwritten letter and enter the secret case code inside to unlock your birthday edit and final keepsakes.',
     songTitle: 'Song Written For You',
     songSubtitle: 'Written & dedicated across every universe — press play together whenever you are ready',
     songLyricsNote:
       'Add the lyrics or story behind the song you wrote inside src/config/personalization.ts (`songLyricsNote`)!',
     songUrl: '',
-    weirdEditTitle: 'Exhibit A: Her Weird Edit',
+    weirdEditTitle: 'Her Birthday Edit',
     weirdEditVideoUrl: '',
-    cuteEditTitle: 'Exhibit B: The Cute Edit',
+    cuteEditTitle: 'Her Birthday Edit',
     cuteEditVideoUrl: '',
     videoUrl: '',
     memories: [

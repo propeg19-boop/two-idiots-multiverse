@@ -433,9 +433,6 @@ export const App: React.FC = () => {
                   onHostBypassLetter={async () => {
                     await dispatchAction('FINALE_HOST_BYPASS_LETTER');
                   }}
-                  onToggleSong={async (playing) => {
-                    await dispatchAction('FINALE_TOGGLE_SONG', { playing });
-                  }}
                   onCompleteCredits={async () => {
                     await dispatchAction('FINALE_COMPLETE_CREDITS');
                   }}

@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -35,9 +36,23 @@ export default defineConfig(({ mode }) => {
   const multiplayerMode =
     env.VITE_MULTIPLAYER_MODE || process.env.VITE_MULTIPLAYER_MODE || '';
 
+  const personalDir = path.resolve(__dirname, 'public/personal');
+  const videoExts = new Set(['.mp4', '.webm', '.mov', '.m4v']);
+  let detectedPersonalVideo = '';
+  if (fs.existsSync(personalDir)) {
+    const files = fs
+      .readdirSync(personalDir)
+      .filter((f) => videoExts.has(path.extname(f).toLowerCase()))
+      .sort();
+    if (files.length > 0) {
+      detectedPersonalVideo = `/personal/${files[0]}`;
+    }
+  }
+
   return {
     plugins: [react(), tailwindcss(), localMultiplayerPlugin()],
     define: {
+      'import.meta.env.VITE_PERSONAL_VIDEO_URL': JSON.stringify(detectedPersonalVideo),
       ...(supabaseUrl
         ? { 'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(supabaseUrl) }
         : {}),

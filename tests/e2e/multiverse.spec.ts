@@ -379,9 +379,8 @@ test('full two-player multiplayer adventure from Lobby to Universe 99 Finale (de
 
   await expect(guestPage.getByTestId('finale-birthday-message')).toBeVisible();
   await expect(hostPage.getByTestId('finale-birthday-message')).toBeVisible();
-  await expect(guestPage.getByTestId('finale-tab-weird')).toBeVisible();
-  await expect(guestPage.getByTestId('finale-tab-cute')).toBeVisible();
-  await guestPage.getByTestId('finale-tab-cute').click();
+  await expect(guestPage.getByTestId('finale-video-section')).toBeVisible();
+  await expect(guestPage.getByText(/Song Written For You/i)).toHaveCount(0);
   await hostPage.screenshot({ path: 'test-results/rework-04-finale-desktop.png' });
   await guestPage.screenshot({ path: 'test-results/rework-04-finale-mobile.png' });
 

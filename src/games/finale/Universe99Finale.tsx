@@ -15,7 +15,6 @@ interface Universe99FinaleProps {
   onAdvanceBeat: () => Promise<void>;
   onUnlockLetter: (code: string) => Promise<void>;
   onHostBypassLetter: () => Promise<void>;
-  onToggleSong: (playing: boolean) => Promise<void>;
   onCompleteCredits: () => Promise<void>;
 }
 
@@ -28,17 +27,13 @@ export const Universe99Finale: React.FC<Universe99FinaleProps> = ({
   onAdvanceBeat,
   onUnlockLetter,
   onHostBypassLetter,
-  onToggleSong,
   onCompleteCredits,
 }) => {
   const finale = publicState.finale!;
   const [finalPieceCollected, setFinalPieceCollected] = useState<boolean>(finale.letterUnlocked);
   const [codeInput, setCodeInput] = useState('');
-  const [localAudioError, setLocalAudioError] = useState(false);
-  const [localPlaying, setLocalPlaying] = useState(false);
   const [personalVideoPlaying, setPersonalVideoPlaying] = useState(false);
-  const [selectedEdit, setSelectedEdit] = useState<'weird' | 'cute'>('weird');
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [videoMissing, setVideoMissing] = useState(false);
   const unlockedCelebrateRef = useRef(finale.letterUnlocked);
 
   useEffect(() => {
@@ -53,9 +48,9 @@ export const Universe99Finale: React.FC<Universe99FinaleProps> = ({
   const host = publicState.players.host;
   const guest = publicState.players.guest;
 
-  // Duck Nap of a Star temporarily whenever personal song/video plays or dialogue is active
+  // Duck Nap of a Star temporarily whenever her birthday video plays or dialogue is active
   useEffect(() => {
-    if (localPlaying || personalVideoPlaying) {
+    if (personalVideoPlaying) {
       musicManager.setDucking(0.08, 450);
     } else if (!isAtFinalBeat) {
       musicManager.setDucking(0.65, 600);
@@ -65,21 +60,7 @@ export const Universe99Finale: React.FC<Universe99FinaleProps> = ({
     return () => {
       musicManager.setDucking(1.0, 700);
     };
-  }, [isAtFinalBeat, localPlaying, personalVideoPlaying]);
-
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio || !PERSONALIZATION.finale.songUrl) return;
-    if (finale.songPlaying) {
-      audio
-        .play()
-        .then(() => setLocalPlaying(true))
-        .catch(() => setLocalPlaying(false));
-    } else {
-      audio.pause();
-      setLocalPlaying(false);
-    }
-  }, [finale.songPlaying]);
+  }, [isAtFinalBeat, personalVideoPlaying]);
 
   const handleLetterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -241,143 +222,52 @@ export const Universe99Finale: React.FC<Universe99FinaleProps> = ({
         </section>
       )}
 
-      {/* Unlocked Song, Memories, Message & Credits */}
+      {/* Unlocked Birthday Edit, Message, Memories & Credits */}
       {isAtFinalBeat && finale.letterUnlocked && (
         <div className="space-y-6">
-          {/* Music Player */}
-          <section className="arcade-panel p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <span className="text-xs uppercase tracking-widest text-[#43D9C0] font-bold">
-                  ORIGINAL BIRTHDAY TRACK
-                </span>
-                <h2 className="font-pixel text-2xl text-white">
-                  {PERSONALIZATION.finale.songTitle}
-                </h2>
-                <p className="text-xs text-slate-300">{PERSONALIZATION.finale.songSubtitle}</p>
-              </div>
-
-              {PERSONALIZATION.finale.songUrl ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = !localPlaying;
-                    void onToggleSong(next);
-                  }}
-                  className="arcade-btn btn-energy px-6 py-2.5 font-pixel text-base"
-                >
-                  {localPlaying ? 'Pause Song' : 'Play Together ▶'}
-                </button>
-              ) : (
-                <span className="text-xs px-3 py-1.5 rounded-md bg-[#101022] border-2 border-[#09091A] text-slate-300">
-                  Add song file URL in personalization.ts
-                </span>
-              )}
-            </div>
-
-            {PERSONALIZATION.finale.songUrl && (
-              <>
-                <audio
-                  ref={audioRef}
-                  src={PERSONALIZATION.finale.songUrl}
-                  controls
-                  onPlay={() => setLocalPlaying(true)}
-                  onPause={() => setLocalPlaying(false)}
-                  onEnded={() => setLocalPlaying(false)}
-                  onError={() => setLocalAudioError(true)}
-                  className="w-full"
-                />
-                {localAudioError && (
-                  <p className="text-xs text-[#F47785]">
-                    Audio stream failed to load — your message and memories remain available below.
-                  </p>
-                )}
-              </>
-            )}
-
-            {PERSONALIZATION.finale.songLyricsNote && (
-              <div className="rounded-lg bg-[#101022] border-2 border-[#09091A] p-3 text-xs text-slate-200 whitespace-pre-line leading-relaxed">
-                {PERSONALIZATION.finale.songLyricsNote}
-              </div>
-            )}
-          </section>
-
-          {/* Dual Video Vault: Her Weird Edit + Cute Edit */}
-          <section className="arcade-panel p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <span className="text-xs uppercase tracking-widest text-[#F687B3] font-bold">
-                  CLASSIFIED SCREENING ROOM
-                </span>
-                <h2 className="font-pixel text-2xl text-[#FFD166]">
-                  BIRTHDAY EDITS VAULT
-                </h2>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  data-testid="finale-tab-weird"
-                  onClick={() => setSelectedEdit('weird')}
-                  className={`arcade-btn px-3.5 py-1.5 min-h-[36px] text-xs font-pixel ${
-                    selectedEdit === 'weird' ? 'btn-gold' : 'btn-slate'
-                  }`}
-                >
-                  {PERSONALIZATION.finale.weirdEditTitle}
-                </button>
-                <button
-                  type="button"
-                  data-testid="finale-tab-cute"
-                  onClick={() => setSelectedEdit('cute')}
-                  className={`arcade-btn px-3.5 py-1.5 min-h-[36px] text-xs font-pixel ${
-                    selectedEdit === 'cute' ? 'btn-love' : 'btn-slate'
-                  }`}
-                >
-                  {PERSONALIZATION.finale.cuteEditTitle}
-                </button>
-              </div>
+          {/* Single Dedicated Birthday Edit Screening Room */}
+          <section data-testid="finale-video-section" className="arcade-panel p-6 space-y-4">
+            <div>
+              <span className="text-xs uppercase tracking-widest text-[#F687B3] font-bold">
+                CLASSIFIED SCREENING ROOM
+              </span>
+              <h2 className="font-pixel text-2xl text-[#FFD166]">
+                HER BIRTHDAY EDIT
+              </h2>
             </div>
 
             {(() => {
-              const activeVideoUrl =
-                selectedEdit === 'weird'
-                  ? PERSONALIZATION.finale.weirdEditVideoUrl
-                  : PERSONALIZATION.finale.cuteEditVideoUrl || PERSONALIZATION.finale.videoUrl;
-              const activeTitle =
-                selectedEdit === 'weird'
-                  ? PERSONALIZATION.finale.weirdEditTitle
-                  : PERSONALIZATION.finale.cuteEditTitle;
+              const editUrl =
+                PERSONALIZATION.finale.videoUrl ||
+                PERSONALIZATION.finale.weirdEditVideoUrl ||
+                PERSONALIZATION.finale.cuteEditVideoUrl;
 
-              if (activeVideoUrl) {
+              if (editUrl && !videoMissing) {
                 return (
-                  <div className="space-y-2">
-                    <div className="text-xs font-pixel text-[#43D9C0]">{activeTitle}</div>
-                    <video
-                      key={activeVideoUrl}
-                      src={activeVideoUrl}
-                      controls
-                      playsInline
-                      onPlay={() => setPersonalVideoPlaying(true)}
-                      onPause={() => setPersonalVideoPlaying(false)}
-                      onEnded={() => setPersonalVideoPlaying(false)}
-                      className="w-full max-h-[420px] rounded-lg border-2 border-[#09091A] bg-black"
-                    />
-                  </div>
+                  <video
+                    key={editUrl}
+                    src={editUrl}
+                    controls
+                    playsInline
+                    onPlay={() => setPersonalVideoPlaying(true)}
+                    onPause={() => setPersonalVideoPlaying(false)}
+                    onEnded={() => setPersonalVideoPlaying(false)}
+                    onError={() => {
+                      setPersonalVideoPlaying(false);
+                      setVideoMissing(true);
+                    }}
+                    className="w-full max-h-[440px] rounded-lg border-2 border-[#09091A] bg-black"
+                  />
                 );
               }
+
               return (
                 <div className="arcade-panel-dark p-6 text-center space-y-2">
-                  <div className="font-pixel text-base text-[#FFD166]">{activeTitle}</div>
+                  <div className="font-pixel text-base text-[#FFD166]">READY FOR HER VIDEO EDIT</div>
                   <p className="text-xs text-slate-300 max-w-md mx-auto">
-                    Drop your video file in{' '}
-                    <code className="text-[#43D9C0]">
-                      public/personal/{selectedEdit === 'weird' ? 'weird-edit.mp4' : 'cute-edit.mp4'}
-                    </code>{' '}
-                    and set{' '}
-                    <code className="text-[#FFD166]">
-                      {selectedEdit === 'weird' ? 'weirdEditVideoUrl' : 'cuteEditVideoUrl'}
-                    </code>{' '}
-                    in <code className="text-slate-200">src/config/personalization.ts</code>.
+                    Import your video file into{' '}
+                    <code className="text-[#43D9C0]">public/personal/birthday-edit.mp4</code>{' '}
+                    (it will automatically appear right here).
                   </p>
                 </div>
               );
